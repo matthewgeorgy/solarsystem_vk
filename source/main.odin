@@ -104,6 +104,94 @@ main :: proc()
 	vk.EnumeratePhysicalDevices(Instance, &DeviceCount, &PhysicalDevice)
 
 	///////////////////////////////////////////////////////////////////////////
+	// Queue families
+
+	QueueFamilyCount : u32
+	TempGraphics : u32 = 0xFFFFFFFF
+	TempPresent : u32 = 0xFFFFFFFF
+	GraphicsFamily : u32
+	PresentFamily : u32
+	QueueFamilyProperties : []vk.QueueFamilyProperties
+	PresentSupport : b32
+
+	vk.GetPhysicalDeviceQueueFamilyProperties(PhysicalDevice, &QueueFamilyCount, nil)
+	QueueFamilyProperties = make([]vk.QueueFamilyProperties, QueueFamilyCount)
+	vk.GetPhysicalDeviceQueueFamilyProperties(PhysicalDevice, &QueueFamilyCount, raw_data(QueueFamilyProperties))
+
+	for Queue, Idx in QueueFamilyProperties
+	{
+		if .GRAPHICS in Queue.queueFlags
+		{
+			TempGraphics = u32(Idx)
+		}
+
+		PresentSupport = false
+		vk.GetPhysicalDeviceSurfaceSupportKHR(PhysicalDevice, u32(Idx), Surface, &PresentSupport)
+		if PresentSupport
+		{
+			TempPresent = u32(Idx)
+		}
+	}
+
+	GraphicsFamily = TempGraphics
+	PresentFamily = TempPresent
+
+	///////////////////////////////////////////////////////////////////////////
+	// Logical device
+
+	Device : vk.Device
+	DeviceExtensions := [?]cstring {
+		"VK_KHR_swapchain",
+	}
+	QueueCis : [dynamic]vk.DeviceQueueCreateInfo
+	QueuePriority : f32 = 1
+
+	// Graphics queue
+	{
+		QueueCi := vk.DeviceQueueCreateInfo {
+			sType = .DEVICE_QUEUE_CREATE_INFO,
+			queueFamilyIndex = GraphicsFamily,
+			queueCount = 1,
+			pQueuePriorities = &QueuePriority,
+		}
+
+		append(&QueueCis, QueueCi)
+	}
+
+	// Present queue
+	{
+		QueueCi := vk.DeviceQueueCreateInfo {
+			sType = .DEVICE_QUEUE_CREATE_INFO,
+			queueFamilyIndex = PresentFamily,
+			queueCount = 1,
+			pQueuePriorities = &QueuePriority,
+		}
+
+		append(&QueueCis, QueueCi)
+	}
+
+	DeviceFeatures : vk.PhysicalDeviceFeatures
+
+	vk.GetPhysicalDeviceFeatures(PhysicalDevice, &DeviceFeatures)
+
+	DeviceCi := vk.DeviceCreateInfo {
+		sType = .DEVICE_CREATE_INFO,
+		enabledExtensionCount = len(DeviceExtensions),
+		ppEnabledExtensionNames = &DeviceExtensions[0],
+		pQueueCreateInfos = raw_data(QueueCis),
+		queueCreateInfoCount = cast(u32)len(QueueCis),
+		pEnabledFeatures = &DeviceFeatures,
+	}
+
+	if vk.CreateDevice(PhysicalDevice, &DeviceCi, nil, &Device) != .SUCCESS
+	{
+		fmt.println("Failed to create logical device")
+		return
+	}
+
+	vk.load_proc_addresses(Device)
+
+	///////////////////////////////////////////////////////////////////////////
 	// Main loop
 
 	for !glfw.WindowShouldClose(Window)
