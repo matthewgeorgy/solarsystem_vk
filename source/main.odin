@@ -206,6 +206,84 @@ main :: proc()
 	}
 
 	///////////////////////////////////////////////////////////////////////////
+	// Swapchain
+
+	SurfaceFormats : []vk.SurfaceFormatKHR
+	SurfaceFormatCount : u32
+	ChosenFormat : vk.Format
+
+	vk.GetPhysicalDeviceSurfaceFormatsKHR(PhysicalDevice, Surface, &SurfaceFormatCount, nil)
+	SurfaceFormats = make([]vk.SurfaceFormatKHR, SurfaceFormatCount)
+	vk.GetPhysicalDeviceSurfaceFormatsKHR(PhysicalDevice, Surface, &SurfaceFormatCount, raw_data(SurfaceFormats))
+
+	for Format in SurfaceFormats
+	{
+		if Format.format == .R8G8B8A8_UNORM ||
+		   Format.format == .B8G8R8A8_UNORM
+	   {
+		   ChosenFormat = Format.format
+		   break
+	   }
+	}
+
+	SwapchainCi := vk.SwapchainCreateInfoKHR {
+		sType = .SWAPCHAIN_CREATE_INFO_KHR,
+		surface = Surface,
+		minImageCount = 2,
+		imageFormat = ChosenFormat,
+		imageColorSpace = .SRGB_NONLINEAR,
+		imageExtent = {
+			width = SCR_WIDTH,
+			height = SCR_HEIGHT,
+		},
+		imageArrayLayers = 1,
+		imageUsage = {.COLOR_ATTACHMENT},
+		queueFamilyIndexCount = 1,
+		pQueueFamilyIndices = &GraphicsFamily,
+		preTransform = {.IDENTITY},
+		compositeAlpha = {.OPAQUE},
+		presentMode = .FIFO,
+	}
+
+	Swapchain : vk.SwapchainKHR
+
+	if vk.CreateSwapchainKHR(Device, &SwapchainCi, nil, &Swapchain) != .SUCCESS
+	{
+		fmt.println("Failed to create swapchain")
+		return
+	}
+
+	///////////////////////////////////////////////////////////////////////////
+	// Swapchain images
+
+	SwapchainImages : []vk.Image
+	SwapchainImageViews : []vk.ImageView
+	SwapchainImageCount : u32
+
+	vk.GetSwapchainImagesKHR(Device, Swapchain, &SwapchainImageCount, nil)
+	SwapchainImages = make([]vk.Image, SwapchainImageCount)
+	SwapchainImageViews = make([]vk.ImageView, SwapchainImageCount)
+	vk.GetSwapchainImagesKHR(Device, Swapchain, &SwapchainImageCount, raw_data(SwapchainImages))
+
+	for Image, Idx in SwapchainImages
+	{
+		ImageViewCi := vk.ImageViewCreateInfo {
+			sType = .IMAGE_VIEW_CREATE_INFO,
+			image = Image,
+			viewType = .D2,
+			format = ChosenFormat,
+			subresourceRange = {
+				aspectMask = {.COLOR},
+				layerCount = 1,
+				levelCount = 1,
+			}
+		}
+
+		vk.CreateImageView(Device, &ImageViewCi, nil, &SwapchainImageViews[Idx])
+		assert(SwapchainImageViews[Idx] != 0)
+	}
+
+	///////////////////////////////////////////////////////////////////////////
 	// Main loop
 
 	for !glfw.WindowShouldClose(Window)
