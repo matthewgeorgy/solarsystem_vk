@@ -192,6 +192,20 @@ main :: proc()
 	vk.load_proc_addresses(Device)
 
 	///////////////////////////////////////////////////////////////////////////
+	// Queues
+
+	GraphicsQueue, PresentQueue : vk.Queue
+
+	vk.GetDeviceQueue(Device, GraphicsFamily, 0, &GraphicsQueue)
+	vk.GetDeviceQueue(Device, PresentFamily, 0, &PresentQueue)
+
+	if GraphicsQueue == nil || PresentQueue == nil
+	{
+		fmt.println("Failed to get queues")
+		return
+	}
+
+	///////////////////////////////////////////////////////////////////////////
 	// Main loop
 
 	for !glfw.WindowShouldClose(Window)
