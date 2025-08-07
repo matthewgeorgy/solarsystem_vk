@@ -3,6 +3,7 @@ package main
 import fmt 		"core:fmt"
 import glfw 	"vendor:glfw"
 import vk		"vendor:vulkan"
+import win32 	"core:sys/windows"
 
 SCR_WIDTH	:: 1024
 SCR_HEIGHT	:: 768
@@ -20,6 +21,61 @@ main :: proc()
 	Window := glfw.CreateWindow(SCR_WIDTH, SCR_HEIGHT, "SolarSystem", nil, nil)
 
 	glfw.SetFramebufferSizeCallback(Window, WindowResizeCallback)
+
+	///////////////////////////////////////////////////////////////////////////
+	// Initialize Vulkan DLL
+
+	VulkanDLL := win32.LoadLibraryW(win32.utf8_to_wstring("vulkan-1.dll"))
+	GetInstanceProcAddress := auto_cast win32.GetProcAddress(VulkanDLL, "vkGetInstanceProcAddr")
+
+	if GetInstanceProcAddress == nil
+	{
+		fmt.println("GetInstanceProcAddress not loaded...!")
+		return
+	}
+
+	vk.load_proc_addresses_global(GetInstanceProcAddress)
+
+	///////////////////////////////////////////////////////////////////////////
+	// Instance & app
+
+	Instance : vk.Instance
+
+	AppInfo := vk.ApplicationInfo {
+		sType = .APPLICATION_INFO,
+		pApplicationName = "SolarSystem",
+		applicationVersion = vk.MAKE_VERSION(1, 0, 0),
+		pEngineName = "No engine",
+		engineVersion = vk.MAKE_VERSION(1, 0, 0),
+		apiVersion = vk.API_VERSION_1_3,
+	}
+
+	GlfwExtensions := glfw.GetRequiredInstanceExtensions()
+
+	InstanceCi := vk.InstanceCreateInfo {
+		sType = .INSTANCE_CREATE_INFO,
+		pApplicationInfo = &AppInfo,
+		ppEnabledExtensionNames = raw_data(GlfwExtensions),
+		enabledExtensionCount = cast(u32)len(GlfwExtensions),
+	}
+
+	when ODIN_DEBUG
+	{
+		ValidationLayers := [?]cstring {
+			"VK_LAYER_KHRONOS_validation",
+		}
+
+		InstanceCi.ppEnabledLayerNames = &ValidationLayers[0]
+		InstanceCi.enabledLayerCount = len(ValidationLayers)
+	}
+
+	if vk.CreateInstance(&InstanceCi, nil, &Instance) != .SUCCESS
+	{
+		fmt.println("Failed to create instance")
+		return
+	}
+
+	vk.load_proc_addresses(Instance)
 
 	///////////////////////////////////////////////////////////////////////////
 	// Main loop
