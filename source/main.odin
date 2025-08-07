@@ -78,6 +78,32 @@ main :: proc()
 	vk.load_proc_addresses(Instance)
 
 	///////////////////////////////////////////////////////////////////////////
+	// Surface
+
+	Surface : vk.SurfaceKHR
+
+	SurfaceCi := vk.Win32SurfaceCreateInfoKHR {
+		sType = .WIN32_SURFACE_CREATE_INFO_KHR,
+		hwnd = glfw.GetWin32Window(Window),
+		hinstance = cast(vk.HANDLE)win32.GetModuleHandleW(nil),
+	}
+
+	if glfw.CreateWindowSurface(Instance, Window, nil, &Surface) != .SUCCESS
+	{
+		fmt.println("Failed to create surface")
+		return
+	}
+
+	///////////////////////////////////////////////////////////////////////////
+	// Physical device
+
+	DeviceCount : u32 = 1
+	PhysicalDevice : vk.PhysicalDevice
+
+	// TODO(matthew): Technically incorrect, but I only have one GPU...
+	vk.EnumeratePhysicalDevices(Instance, &DeviceCount, &PhysicalDevice)
+
+	///////////////////////////////////////////////////////////////////////////
 	// Main loop
 
 	for !glfw.WindowShouldClose(Window)
