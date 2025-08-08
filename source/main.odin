@@ -25,68 +25,9 @@ main :: proc()
 	glfw.SetFramebufferSizeCallback(Window, WindowResizeCallback)
 
 	///////////////////////////////////////////////////////////////////////////
-	// Initialize Vulkan DLL
-
-	VulkanDLL := win32.LoadLibraryW(win32.utf8_to_wstring("vulkan-1.dll"))
-	GetInstanceProcAddress := auto_cast win32.GetProcAddress(VulkanDLL, "vkGetInstanceProcAddr")
-
-	if GetInstanceProcAddress == nil
-	{
-		fmt.println("GetInstanceProcAddress not loaded...!")
-		return
-	}
-
-	vk.load_proc_addresses_global(GetInstanceProcAddress)
-
-	///////////////////////////////////////////////////////////////////////////
-	// Instance & app
-
-	Instance : vk.Instance
-
-	AppInfo := vk.ApplicationInfo {
-		sType = .APPLICATION_INFO,
-		pApplicationName = "SolarSystem",
-		applicationVersion = vk.MAKE_VERSION(1, 0, 0),
-		pEngineName = "No engine",
-		engineVersion = vk.MAKE_VERSION(1, 0, 0),
-		apiVersion = vk.API_VERSION_1_3,
-	}
-
-	GlfwExtensions := glfw.GetRequiredInstanceExtensions()
-
-	InstanceCi := vk.InstanceCreateInfo {
-		sType = .INSTANCE_CREATE_INFO,
-		pApplicationInfo = &AppInfo,
-		ppEnabledExtensionNames = raw_data(GlfwExtensions),
-		enabledExtensionCount = cast(u32)len(GlfwExtensions),
-	}
-
-	when ODIN_DEBUG
-	{
-		ValidationLayers := [?]cstring {
-			"VK_LAYER_KHRONOS_validation",
-		}
-
-		InstanceCi.ppEnabledLayerNames = &ValidationLayers[0]
-		InstanceCi.enabledLayerCount = len(ValidationLayers)
-	}
-
-	VK_CHECK(vk.CreateInstance(&InstanceCi, nil, &Instance))
-
-	vk.load_proc_addresses(Instance)
-
-	///////////////////////////////////////////////////////////////////////////
-	// Surface
-
-	Surface : vk.SurfaceKHR
-
-	SurfaceCi := vk.Win32SurfaceCreateInfoKHR {
-		sType = .WIN32_SURFACE_CREATE_INFO_KHR,
-		hwnd = glfw.GetWin32Window(Window),
-		hinstance = cast(vk.HANDLE)win32.GetModuleHandleW(nil),
-	}
-
-	VK_CHECK(glfw.CreateWindowSurface(Instance, Window, nil, &Surface))
+	// Instance
+	
+	Instance := CreateInstance(Window)
 
 	///////////////////////////////////////////////////////////////////////////
 	// Physical device
@@ -96,7 +37,7 @@ main :: proc()
 	MemoryProperties : vk.PhysicalDeviceMemoryProperties
 
 	// TODO(matthew): Technically incorrect, but I only have one GPU...
-	vk.EnumeratePhysicalDevices(Instance, &DeviceCount, &PhysicalDevice)
+	vk.EnumeratePhysicalDevices(Instance.Instance, &DeviceCount, &PhysicalDevice)
 
 	vk.GetPhysicalDeviceMemoryProperties(PhysicalDevice, &MemoryProperties)
 
@@ -123,7 +64,7 @@ main :: proc()
 		}
 
 		PresentSupport = false
-		vk.GetPhysicalDeviceSurfaceSupportKHR(PhysicalDevice, u32(Idx), Surface, &PresentSupport)
+		vk.GetPhysicalDeviceSurfaceSupportKHR(PhysicalDevice, u32(Idx), Instance.Surface, &PresentSupport)
 		if PresentSupport
 		{
 			TempPresent = u32(Idx)
@@ -207,9 +148,9 @@ main :: proc()
 	SurfaceFormatCount : u32
 	ChosenFormat : vk.Format
 
-	vk.GetPhysicalDeviceSurfaceFormatsKHR(PhysicalDevice, Surface, &SurfaceFormatCount, nil)
+	vk.GetPhysicalDeviceSurfaceFormatsKHR(PhysicalDevice, Instance.Surface, &SurfaceFormatCount, nil)
 	SurfaceFormats = make([]vk.SurfaceFormatKHR, SurfaceFormatCount)
-	vk.GetPhysicalDeviceSurfaceFormatsKHR(PhysicalDevice, Surface, &SurfaceFormatCount, raw_data(SurfaceFormats))
+	vk.GetPhysicalDeviceSurfaceFormatsKHR(PhysicalDevice, Instance.Surface, &SurfaceFormatCount, raw_data(SurfaceFormats))
 
 	for Format in SurfaceFormats
 	{
@@ -223,7 +164,7 @@ main :: proc()
 
 	SwapchainCi := vk.SwapchainCreateInfoKHR {
 		sType = .SWAPCHAIN_CREATE_INFO_KHR,
-		surface = Surface,
+		surface = Instance.Surface,
 		minImageCount = 2,
 		imageFormat = ChosenFormat,
 		imageColorSpace = .SRGB_NONLINEAR,
