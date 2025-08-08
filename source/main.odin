@@ -276,6 +276,110 @@ main :: proc()
 	FsModule := CreateShader(Device, "build/frag.spv")
 
 	///////////////////////////////////////////////////////////////////////////
+	// Pipeline layout
+
+	PipelineLayoutCi := vk.PipelineLayoutCreateInfo {
+		sType = .PIPELINE_LAYOUT_CREATE_INFO,
+	}
+
+	PipelineLayout : vk.PipelineLayout
+
+	VK_CHECK(vk.CreatePipelineLayout(Device, &PipelineLayoutCi, nil, &PipelineLayout))
+
+	///////////////////////////////////////////////////////////////////////////
+	// Pipeline
+
+	ShaderStages := [?]vk.PipelineShaderStageCreateInfo {
+		{
+			sType = .PIPELINE_SHADER_STAGE_CREATE_INFO,
+			stage = {.VERTEX},
+			module = VsModule,
+			pName = "main",
+		},
+		{
+			sType = .PIPELINE_SHADER_STAGE_CREATE_INFO,
+			stage = {.FRAGMENT},
+			module = FsModule,
+			pName = "main",
+		}
+	}
+
+	InputAssembly := vk.PipelineInputAssemblyStateCreateInfo {
+		sType = .PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
+		topology = .TRIANGLE_LIST,
+	}
+
+	VertexInput := vk.PipelineVertexInputStateCreateInfo {
+		sType = .PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
+	}
+
+	ViewportState := vk.PipelineViewportStateCreateInfo {
+		sType = .PIPELINE_VIEWPORT_STATE_CREATE_INFO,
+		viewportCount = 1,
+		scissorCount = 1,
+	}
+
+	RasterizationState := vk.PipelineRasterizationStateCreateInfo {
+		sType = .PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
+		lineWidth = 1,
+	}
+
+	MultisampleState := vk.PipelineMultisampleStateCreateInfo {
+		sType = .PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
+		rasterizationSamples = {._1},
+		minSampleShading = 1,
+	}
+
+	DepthStencilState := vk.PipelineDepthStencilStateCreateInfo {
+		sType = .PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
+	}
+
+	ColorAttachmentState := vk.PipelineColorBlendAttachmentState {
+		colorWriteMask = {.R, .G, .B, .A},
+	}
+
+	ColorBlendState := vk.PipelineColorBlendStateCreateInfo {
+		sType = .PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
+		attachmentCount = 1,
+		pAttachments = &ColorAttachmentState,
+	}
+
+	DynamicStates := []vk.DynamicState{.VIEWPORT, .SCISSOR}
+	DynamicState := vk.PipelineDynamicStateCreateInfo {
+		sType = .PIPELINE_DYNAMIC_STATE_CREATE_INFO,
+		dynamicStateCount = cast(u32)len(DynamicStates),
+		pDynamicStates = &DynamicStates[0],
+	}
+
+	PipelineRenderingCi := vk.PipelineRenderingCreateInfo {
+		sType = .PIPELINE_RENDERING_CREATE_INFO,
+		colorAttachmentCount = 1,
+		pColorAttachmentFormats = &ChosenFormat,
+	}
+
+	PipelineCi := vk.GraphicsPipelineCreateInfo {
+		sType = .GRAPHICS_PIPELINE_CREATE_INFO,
+		pNext = &PipelineRenderingCi,
+		stageCount = len(ShaderStages),
+		pStages = &ShaderStages[0],
+		pVertexInputState = &VertexInput,
+		pInputAssemblyState = &InputAssembly,
+		pViewportState = &ViewportState,
+		pRasterizationState = &RasterizationState,
+		pMultisampleState = &MultisampleState,
+		pDepthStencilState = &DepthStencilState,
+		pColorBlendState = &ColorBlendState,
+		pDynamicState = &DynamicState,
+		layout = PipelineLayout,
+		basePipelineHandle = 0,
+		basePipelineIndex = -1,
+	}
+
+	Pipeline : vk.Pipeline
+
+	VK_CHECK(vk.CreateGraphicsPipelines(Device, 0, 1, &PipelineCi, nil, &Pipeline))
+
+	///////////////////////////////////////////////////////////////////////////
 	// Main loop
 
 	for !glfw.WindowShouldClose(Window)
