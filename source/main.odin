@@ -439,6 +439,66 @@ main :: proc()
 
 		// Command buffer recording goes here
 		// ...
+		CommandBeginInfo := vk.CommandBufferBeginInfo {sType = .COMMAND_BUFFER_BEGIN_INFO}
+		ClearColor := vk.ClearColorValue{float32 = {48.0 / 255, 10.0 / 255, 36.0 / 255, 1.0}}
+		ClearValue := vk.ClearValue{color = ClearColor}
+
+		Viewport := vk.Viewport{0, 0, f32(SCR_WIDTH), f32(SCR_HEIGHT), 0, 1}
+		Scissor := vk.Rect2D{{0, 0}, {u32(SCR_WIDTH), u32(SCR_HEIGHT)}}
+
+		ColorAttachmentInfo := vk.RenderingAttachmentInfo {
+			sType = .RENDERING_ATTACHMENT_INFO,
+			imageView = SwapchainImageViews[ImageIndex],
+			imageLayout = .ATTACHMENT_OPTIMAL,
+			loadOp = .CLEAR,
+			storeOp = .STORE,
+			clearValue = ClearValue,
+		}
+
+		RenderingInfo := vk.RenderingInfo {
+			sType = .RENDERING_INFO,
+			layerCount = 1,
+			colorAttachmentCount = 1,
+			pColorAttachments = &ColorAttachmentInfo,
+			renderArea = Scissor,
+		}
+
+		WriteBarrier := vk.ImageMemoryBarrier {
+			sType = .IMAGE_MEMORY_BARRIER,
+			dstAccessMask = {.COLOR_ATTACHMENT_WRITE},
+			oldLayout = .UNDEFINED,
+			newLayout = .COLOR_ATTACHMENT_OPTIMAL,
+			image = SwapchainImages[ImageIndex],
+			subresourceRange = {
+				aspectMask = {.COLOR},
+				levelCount = 1,
+				layerCount = 1,
+			}
+		}
+
+		ReadBarrier := vk.ImageMemoryBarrier {
+			sType = .IMAGE_MEMORY_BARRIER,
+			srcAccessMask = {.COLOR_ATTACHMENT_WRITE},
+			oldLayout = .COLOR_ATTACHMENT_OPTIMAL,
+			newLayout = .PRESENT_SRC_KHR,
+			image = SwapchainImages[ImageIndex],
+			subresourceRange = {
+				aspectMask = {.COLOR},
+				levelCount = 1,
+				layerCount = 1,
+			}
+		}
+
+		VK_CHECK(vk.BeginCommandBuffer(CommandBuffer, &CommandBeginInfo))
+			vk.CmdPipelineBarrier(CommandBuffer, {.TOP_OF_PIPE}, {.COLOR_ATTACHMENT_OUTPUT}, {}, 0, nil, 0, nil, 1, &WriteBarrier)
+			vk.CmdBeginRendering(CommandBuffer, &RenderingInfo)
+			vk.CmdBindPipeline(CommandBuffer, .GRAPHICS, Pipeline)
+			vk.CmdSetViewport(CommandBuffer, 0, 1, &Viewport)
+			vk.CmdSetScissor(CommandBuffer, 0, 1, &Scissor)
+			vk.CmdDraw(CommandBuffer, 3, 1, 0, 0)
+			vk.CmdEndRendering(CommandBuffer)
+			vk.CmdPipelineBarrier(CommandBuffer, {.COLOR_ATTACHMENT_OUTPUT}, {.BOTTOM_OF_PIPE}, {}, 0, nil, 0, nil, 1, &ReadBarrier)
+		VK_CHECK(vk.EndCommandBuffer(CommandBuffer))
 
 		WaitStage := vk.PipelineStageFlags{.COLOR_ATTACHMENT_OUTPUT}
 
@@ -449,6 +509,8 @@ main :: proc()
 			pWaitDstStageMask = &WaitStage,
 			signalSemaphoreCount = 1,
 			pSignalSemaphores = &ReleaseSemaphore,
+			commandBufferCount = 1,
+			pCommandBuffers = &CommandBuffer,
 		}
 
 		VK_CHECK(vk.QueueSubmit(GraphicsQueue, 1, &SubmitInfo, Fence))

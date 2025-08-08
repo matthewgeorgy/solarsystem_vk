@@ -10,6 +10,6 @@ vec2 Positions[3] = vec2[]
 void
 main()
 {
-	gl_Position = vec4(1, 1, 1, 1);
+	gl_Position = vec4(Positions[gl_VertexIndex], 0, 1);
 }
 
