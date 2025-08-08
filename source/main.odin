@@ -284,6 +284,12 @@ main :: proc()
 	}
 
 	///////////////////////////////////////////////////////////////////////////
+	// Shaders
+
+	VsModule := CreateShader(Device, "build/vert.spv")
+	FsModule := CreateShader(Device, "build/frag.spv")
+
+	///////////////////////////////////////////////////////////////////////////
 	// Main loop
 
 	for !glfw.WindowShouldClose(Window)
@@ -305,4 +311,36 @@ ProcessInput :: proc(Window : glfw.WindowHandle)
 	}
 }
 
+CreateShader :: proc(Device : vk.Device, Filename : string) -> vk.ShaderModule 
+{
+	Module : vk.ShaderModule
+
+	WidePath := win32.utf8_to_wstring(Filename)
+	File := win32.CreateFileW(WidePath, win32.GENERIC_READ, 0, nil, win32.OPEN_EXISTING, win32.FILE_ATTRIBUTE_NORMAL, nil)
+
+	if File != win32.INVALID_HANDLE_VALUE
+	{
+		CodeSize : win32.LARGE_INTEGER
+
+		win32.GetFileSizeEx(File, &CodeSize)
+
+		Code := make([]u8, CodeSize)
+
+		win32.ReadFile(File, raw_data(Code), cast(win32.DWORD)CodeSize, nil, nil)
+
+		ModuleCi := vk.ShaderModuleCreateInfo {
+			sType = .SHADER_MODULE_CREATE_INFO,
+			pCode = cast(^u32)raw_data(Code),
+			codeSize = int(CodeSize)
+		}
+
+		vk.CreateShaderModule(Device, &ModuleCi, nil, &Module)
+	}
+	else
+	{
+		fmt.println("[ERROR] Failed to load shader:", Filename)
+	}
+
+	return Module
+}
 
