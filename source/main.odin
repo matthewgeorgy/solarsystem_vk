@@ -287,9 +287,9 @@ main :: proc()
 	VertexBufferMemory : vk.DeviceMemory
 
 	Vertices := [?]f32 {
-		 0.0, -0.5,
-		 0.5,  0.5,
-		-0.5,  0.5,
+		 0.0, -0.5,		1.0, 0.0, 0.0,
+		 0.5,  0.5,		0.0, 1.0, 0.0,
+		-0.5,  0.5,		0.0, 0.0, 1.0,
 	}
 
 	VertexBufferCi := vk.BufferCreateInfo {
@@ -328,15 +328,23 @@ main :: proc()
 
 	BindingDesc := vk.VertexInputBindingDescription {
 		binding = 0,
-		stride = 2 * size_of(f32),
+		stride = 5 * size_of(f32),
 		inputRate = .VERTEX,
 	}
 
-	AttribDesc := vk.VertexInputAttributeDescription {
-		location = 0,
-		binding = 0,
-		format = .R32G32_SFLOAT,
-		offset = 0
+	AttribDescs := [2]vk.VertexInputAttributeDescription {
+		{
+			location = 0,
+			binding = 0,
+			format = .R32G32_SFLOAT,
+			offset = 0,
+		},
+		{
+			location = 1,
+			binding = 0,
+			format = .R32G32B32_SFLOAT,
+			offset = 2 * size_of(f32),
+		}
 	}
 
 	///////////////////////////////////////////////////////////////////////////
@@ -377,8 +385,8 @@ main :: proc()
 		sType = .PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
 		vertexBindingDescriptionCount = 1,
 		pVertexBindingDescriptions = &BindingDesc,
-		vertexAttributeDescriptionCount = 1,
-		pVertexAttributeDescriptions = &AttribDesc,
+		vertexAttributeDescriptionCount = len(AttribDescs),
+		pVertexAttributeDescriptions = &AttribDescs[0],
 	}
 
 	ViewportState := vk.PipelineViewportStateCreateInfo {
