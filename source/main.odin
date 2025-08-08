@@ -4,6 +4,7 @@ import fmt 		"core:fmt"
 import glfw 	"vendor:glfw"
 import vk		"vendor:vulkan"
 import win32 	"core:sys/windows"
+import libc		"core:c/libc"
 
 SCR_WIDTH			:: 1024
 SCR_HEIGHT			:: 768
@@ -92,9 +93,12 @@ main :: proc()
 
 	DeviceCount : u32 = 1
 	PhysicalDevice : vk.PhysicalDevice
+	MemoryProperties : vk.PhysicalDeviceMemoryProperties
 
 	// TODO(matthew): Technically incorrect, but I only have one GPU...
 	vk.EnumeratePhysicalDevices(Instance, &DeviceCount, &PhysicalDevice)
+
+	vk.GetPhysicalDeviceMemoryProperties(PhysicalDevice, &MemoryProperties)
 
 	///////////////////////////////////////////////////////////////////////////
 	// Queue families
@@ -277,6 +281,65 @@ main :: proc()
 	FsModule := CreateShader(Device, "build/frag.spv")
 
 	///////////////////////////////////////////////////////////////////////////
+	// Vertex buffers
+
+	VertexBuffer : vk.Buffer
+	VertexBufferMemory : vk.DeviceMemory
+
+	Vertices := [?]f32 {
+		 0.0, -0.5,
+		 0.5,  0.5,
+		-0.5,  0.5,
+	}
+
+	VertexBufferCi := vk.BufferCreateInfo {
+		sType = .BUFFER_CREATE_INFO,
+		size = size_of(Vertices),
+		usage = {.VERTEX_BUFFER},
+		sharingMode = .EXCLUSIVE,
+	}
+
+	VK_CHECK(vk.CreateBuffer(Device, &VertexBufferCi, nil, &VertexBuffer))
+
+	MemoryRequirements : vk.MemoryRequirements
+
+	vk.GetBufferMemoryRequirements(Device, VertexBuffer, &MemoryRequirements)
+
+	VertexBufferAi := vk.MemoryAllocateInfo {
+		sType = .MEMORY_ALLOCATE_INFO,
+		allocationSize = MemoryRequirements.size,
+		memoryTypeIndex = SelectMemoryType(MemoryProperties, MemoryRequirements.memoryTypeBits, {.HOST_VISIBLE, .HOST_COHERENT}),
+	}
+
+	VK_CHECK(vk.AllocateMemory(Device, &VertexBufferAi, nil, &VertexBufferMemory))
+
+	vk.BindBufferMemory(Device, VertexBuffer, VertexBufferMemory, 0)
+
+	{
+		Ptr : rawptr
+
+		vk.MapMemory(Device, VertexBufferMemory, 0, VertexBufferCi.size, {}, &Ptr)
+			libc.memcpy(Ptr, &Vertices[0], uint(VertexBufferCi.size))
+		vk.UnmapMemory(Device, VertexBufferMemory)
+	}
+
+	///////////////////////////////////////////////////////////////////////////
+	// Vertex buffer binding
+
+	BindingDesc := vk.VertexInputBindingDescription {
+		binding = 0,
+		stride = 2 * size_of(f32),
+		inputRate = .VERTEX,
+	}
+
+	AttribDesc := vk.VertexInputAttributeDescription {
+		location = 0,
+		binding = 0,
+		format = .R32G32_SFLOAT,
+		offset = 0
+	}
+
+	///////////////////////////////////////////////////////////////////////////
 	// Pipeline layout
 
 	PipelineLayoutCi := vk.PipelineLayoutCreateInfo {
@@ -312,6 +375,10 @@ main :: proc()
 
 	VertexInput := vk.PipelineVertexInputStateCreateInfo {
 		sType = .PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
+		vertexBindingDescriptionCount = 1,
+		pVertexBindingDescriptions = &BindingDesc,
+		vertexAttributeDescriptionCount = 1,
+		pVertexAttributeDescriptions = &AttribDesc,
 	}
 
 	ViewportState := vk.PipelineViewportStateCreateInfo {
@@ -499,12 +566,14 @@ main :: proc()
 			}
 		}
 
+		Offsets := [1]vk.DeviceSize{}
 		VK_CHECK(vk.BeginCommandBuffer(CommandBuffer, &CommandBeginInfo))
 			vk.CmdPipelineBarrier(CommandBuffer, {.TOP_OF_PIPE}, {.COLOR_ATTACHMENT_OUTPUT}, {}, 0, nil, 0, nil, 1, &WriteBarrier)
 			vk.CmdBeginRendering(CommandBuffer, &RenderingInfo)
 			vk.CmdBindPipeline(CommandBuffer, .GRAPHICS, Pipeline)
 			vk.CmdSetViewport(CommandBuffer, 0, 1, &Viewport)
 			vk.CmdSetScissor(CommandBuffer, 0, 1, &Scissor)
+			vk.CmdBindVertexBuffers(CommandBuffer, 0, 1, &VertexBuffer, &Offsets[0])
 			vk.CmdDraw(CommandBuffer, 3, 1, 0, 0)
 			vk.CmdEndRendering(CommandBuffer)
 			vk.CmdPipelineBarrier(CommandBuffer, {.COLOR_ATTACHMENT_OUTPUT}, {.BOTTOM_OF_PIPE}, {}, 0, nil, 0, nil, 1, &ReadBarrier)
@@ -588,5 +657,21 @@ CreateShader :: proc(Device : vk.Device, Filename : string) -> vk.ShaderModule
 	}
 
 	return Module
+}
+
+SelectMemoryType :: proc(MemoryProperties : vk.PhysicalDeviceMemoryProperties, TypeFilter : u32, PropertyFlags : vk.MemoryPropertyFlags) -> u32
+{
+	for I in 0..<MemoryProperties.memoryTypeCount
+	{
+		if (TypeFilter & (1 << I) != 0) &&
+		   (MemoryProperties.memoryTypes[I].propertyFlags & PropertyFlags) == PropertyFlags
+	   {
+		   return I
+	   }
+	}
+
+	assert(true, "[ERROR] No compatible memory type found...!")
+
+	return 0
 }
 
