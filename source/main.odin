@@ -69,11 +69,7 @@ main :: proc()
 		InstanceCi.enabledLayerCount = len(ValidationLayers)
 	}
 
-	if vk.CreateInstance(&InstanceCi, nil, &Instance) != .SUCCESS
-	{
-		fmt.println("Failed to create instance")
-		return
-	}
+	VK_CHECK(vk.CreateInstance(&InstanceCi, nil, &Instance))
 
 	vk.load_proc_addresses(Instance)
 
@@ -88,11 +84,7 @@ main :: proc()
 		hinstance = cast(vk.HANDLE)win32.GetModuleHandleW(nil),
 	}
 
-	if glfw.CreateWindowSurface(Instance, Window, nil, &Surface) != .SUCCESS
-	{
-		fmt.println("Failed to create surface")
-		return
-	}
+	VK_CHECK(glfw.CreateWindowSurface(Instance, Window, nil, &Surface))
 
 	///////////////////////////////////////////////////////////////////////////
 	// Physical device
@@ -183,11 +175,7 @@ main :: proc()
 		pEnabledFeatures = &DeviceFeatures,
 	}
 
-	if vk.CreateDevice(PhysicalDevice, &DeviceCi, nil, &Device) != .SUCCESS
-	{
-		fmt.println("Failed to create logical device")
-		return
-	}
+	VK_CHECK(vk.CreateDevice(PhysicalDevice, &DeviceCi, nil, &Device))
 
 	vk.load_proc_addresses(Device)
 
@@ -247,11 +235,7 @@ main :: proc()
 
 	Swapchain : vk.SwapchainKHR
 
-	if vk.CreateSwapchainKHR(Device, &SwapchainCi, nil, &Swapchain) != .SUCCESS
-	{
-		fmt.println("Failed to create swapchain")
-		return
-	}
+	VK_CHECK(vk.CreateSwapchainKHR(Device, &SwapchainCi, nil, &Swapchain))
 
 	///////////////////////////////////////////////////////////////////////////
 	// Swapchain images
@@ -309,6 +293,11 @@ ProcessInput :: proc(Window : glfw.WindowHandle)
 	{
 		glfw.SetWindowShouldClose(Window, glfw.TRUE)
 	}
+}
+
+VK_CHECK :: proc(Result : vk.Result)
+{
+	assert(Result == .SUCCESS)
 }
 
 CreateShader :: proc(Device : vk.Device, Filename : string) -> vk.ShaderModule 
