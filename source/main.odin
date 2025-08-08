@@ -380,6 +380,48 @@ main :: proc()
 	VK_CHECK(vk.CreateGraphicsPipelines(Device, 0, 1, &PipelineCi, nil, &Pipeline))
 
 	///////////////////////////////////////////////////////////////////////////
+	// Command buffers
+
+	CommandPool : vk.CommandPool
+	CommandBuffer : vk.CommandBuffer
+
+	CommandPoolCi := vk.CommandPoolCreateInfo {
+		sType = .COMMAND_POOL_CREATE_INFO,
+		flags = {.RESET_COMMAND_BUFFER},
+		queueFamilyIndex = GraphicsFamily,
+	}
+
+	VK_CHECK(vk.CreateCommandPool(Device, &CommandPoolCi, nil, &CommandPool))
+
+	CommandBufferAi := vk.CommandBufferAllocateInfo {
+		sType = .COMMAND_BUFFER_ALLOCATE_INFO,
+		commandPool = CommandPool,
+		level = .PRIMARY,
+		commandBufferCount = 1,
+	}
+
+	VK_CHECK(vk.AllocateCommandBuffers(Device, &CommandBufferAi, &CommandBuffer))
+
+	///////////////////////////////////////////////////////////////////////////
+	// Sync objects
+
+	AcquireSemaphore, ReleaseSemaphore : vk.Semaphore
+	Fence : vk.Fence
+
+	SemaphoreCi := vk.SemaphoreCreateInfo {
+		sType = .SEMAPHORE_CREATE_INFO,
+	}
+
+	FenceCi := vk.FenceCreateInfo {
+		sType = .FENCE_CREATE_INFO,
+		flags = {.SIGNALED},
+	}
+
+	VK_CHECK(vk.CreateSemaphore(Device, &SemaphoreCi, nil, &AcquireSemaphore))
+	VK_CHECK(vk.CreateSemaphore(Device, &SemaphoreCi, nil, &ReleaseSemaphore))
+	VK_CHECK(vk.CreateFence(Device, &FenceCi, nil, &Fence))
+
+	///////////////////////////////////////////////////////////////////////////
 	// Main loop
 
 	for !glfw.WindowShouldClose(Window)
