@@ -5,8 +5,9 @@ import glfw 	"vendor:glfw"
 import vk		"vendor:vulkan"
 import win32 	"core:sys/windows"
 
-SCR_WIDTH	:: 1024
-SCR_HEIGHT	:: 768
+SCR_WIDTH			:: 1024
+SCR_HEIGHT			:: 768
+FRAMEBUFFER_COUNT 	:: 2
 
 main :: proc()
 {
@@ -232,7 +233,7 @@ main :: proc()
 		pQueueFamilyIndices = &GraphicsFamily,
 		preTransform = {.IDENTITY},
 		compositeAlpha = {.OPAQUE},
-		presentMode = .FIFO,
+		presentMode = .IMMEDIATE,
 	}
 
 	Swapchain : vk.SwapchainKHR
@@ -383,7 +384,7 @@ main :: proc()
 	// Command buffers
 
 	CommandPool : vk.CommandPool
-	CommandBuffer : vk.CommandBuffer
+	CommandBuffers : [FRAMEBUFFER_COUNT]vk.CommandBuffer
 
 	CommandPoolCi := vk.CommandPoolCreateInfo {
 		sType = .COMMAND_POOL_CREATE_INFO,
@@ -397,16 +398,16 @@ main :: proc()
 		sType = .COMMAND_BUFFER_ALLOCATE_INFO,
 		commandPool = CommandPool,
 		level = .PRIMARY,
-		commandBufferCount = 1,
+		commandBufferCount = FRAMEBUFFER_COUNT,
 	}
 
-	VK_CHECK(vk.AllocateCommandBuffers(Device, &CommandBufferAi, &CommandBuffer))
+	VK_CHECK(vk.AllocateCommandBuffers(Device, &CommandBufferAi, &CommandBuffers[0]))
 
 	///////////////////////////////////////////////////////////////////////////
 	// Sync objects
 
-	AcquireSemaphore, ReleaseSemaphore : vk.Semaphore
-	Fence : vk.Fence
+	AcquireSemaphores, ReleaseSemaphores : [FRAMEBUFFER_COUNT]vk.Semaphore
+	Fences : [FRAMEBUFFER_COUNT]vk.Fence
 
 	SemaphoreCi := vk.SemaphoreCreateInfo {
 		sType = .SEMAPHORE_CREATE_INFO,
@@ -417,19 +418,28 @@ main :: proc()
 		flags = {.SIGNALED},
 	}
 
-	VK_CHECK(vk.CreateSemaphore(Device, &SemaphoreCi, nil, &AcquireSemaphore))
-	VK_CHECK(vk.CreateSemaphore(Device, &SemaphoreCi, nil, &ReleaseSemaphore))
-	VK_CHECK(vk.CreateFence(Device, &FenceCi, nil, &Fence))
+	for I in 0..<FRAMEBUFFER_COUNT
+	{
+		VK_CHECK(vk.CreateSemaphore(Device, &SemaphoreCi, nil, &AcquireSemaphores[I]))
+		VK_CHECK(vk.CreateSemaphore(Device, &SemaphoreCi, nil, &ReleaseSemaphores[I]))
+		VK_CHECK(vk.CreateFence(Device, &FenceCi, nil, &Fences[I]))
+	}
 
 	///////////////////////////////////////////////////////////////////////////
 	// Main loop
+
+	ImageIndex : u32
+	FrameIndex : u32
 
 	for !glfw.WindowShouldClose(Window)
 	{
 		glfw.PollEvents()
 		ProcessInput(Window)
 
-		ImageIndex : u32
+		CommandBuffer := CommandBuffers[FrameIndex]
+		AcquireSemaphore := AcquireSemaphores[FrameIndex]
+		ReleaseSemaphore := ReleaseSemaphores[FrameIndex]
+		Fence := Fences[FrameIndex]
 
 		vk.WaitForFences(Device, 1, &Fence, true, max(u64))
 		vk.ResetFences(Device, 1, &Fence)
@@ -525,6 +535,8 @@ main :: proc()
 		}
 
 		vk.QueuePresentKHR(PresentQueue, &PresentInfo)
+
+		FrameIndex = (FrameIndex + 1) % FRAMEBUFFER_COUNT
 	}
 }
 
