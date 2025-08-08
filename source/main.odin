@@ -132,11 +132,11 @@ main :: proc()
 	// Logical device
 
 	Device : vk.Device
-	DeviceExtensions := [?]cstring {
-		"VK_KHR_swapchain",
-	}
+	DeviceExtensions := [?]cstring { "VK_KHR_swapchain", }
 	QueueCis : [dynamic]vk.DeviceQueueCreateInfo
 	QueuePriority : f32 = 1
+	DeviceFeatures : vk.PhysicalDeviceFeatures
+	DeviceFeatures13 : vk.PhysicalDeviceVulkan13Features
 
 	// Graphics queue
 	{
@@ -162,12 +162,14 @@ main :: proc()
 		append(&QueueCis, QueueCi)
 	}
 
-	DeviceFeatures : vk.PhysicalDeviceFeatures
-
 	vk.GetPhysicalDeviceFeatures(PhysicalDevice, &DeviceFeatures)
+
+	DeviceFeatures13.sType = .PHYSICAL_DEVICE_VULKAN_1_3_FEATURES
+	DeviceFeatures13.dynamicRendering = true
 
 	DeviceCi := vk.DeviceCreateInfo {
 		sType = .DEVICE_CREATE_INFO,
+		pNext = &DeviceFeatures13,
 		enabledExtensionCount = len(DeviceExtensions),
 		ppEnabledExtensionNames = &DeviceExtensions[0],
 		pQueueCreateInfos = raw_data(QueueCis),
