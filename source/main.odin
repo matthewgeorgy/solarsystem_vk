@@ -428,6 +428,41 @@ main :: proc()
 	{
 		glfw.PollEvents()
 		ProcessInput(Window)
+
+		ImageIndex : u32
+
+		vk.WaitForFences(Device, 1, &Fence, true, max(u64))
+		vk.ResetFences(Device, 1, &Fence)
+
+		vk.AcquireNextImageKHR(Device, Swapchain, max(u64), AcquireSemaphore, {}, &ImageIndex)
+		vk.ResetCommandBuffer(CommandBuffer, {})
+
+		// Command buffer recording goes here
+		// ...
+
+		WaitStage := vk.PipelineStageFlags{.COLOR_ATTACHMENT_OUTPUT}
+
+		SubmitInfo := vk.SubmitInfo {
+			sType = .SUBMIT_INFO,
+			waitSemaphoreCount = 1,
+			pWaitSemaphores = &AcquireSemaphore,
+			pWaitDstStageMask = &WaitStage,
+			signalSemaphoreCount = 1,
+			pSignalSemaphores = &ReleaseSemaphore,
+		}
+
+		VK_CHECK(vk.QueueSubmit(GraphicsQueue, 1, &SubmitInfo, Fence))
+
+		PresentInfo := vk.PresentInfoKHR{
+			sType = .PRESENT_INFO_KHR,
+			swapchainCount = 1,
+			pSwapchains = &Swapchain,
+			pImageIndices = &ImageIndex,
+			waitSemaphoreCount = 1,
+			pWaitSemaphores = &ReleaseSemaphore,
+		}
+
+		vk.QueuePresentKHR(PresentQueue, &PresentInfo)
 	}
 }
 
