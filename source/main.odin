@@ -159,6 +159,12 @@ main :: proc()
 
 	DepthStencilState := vk.PipelineDepthStencilStateCreateInfo {
 		sType = .PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
+		depthTestEnable = true,
+		depthWriteEnable = true,
+		depthCompareOp = .LESS,
+		depthBoundsTestEnable = false,
+		minDepthBounds = 0.0,
+		maxDepthBounds = 1.0,
 	}
 
 	ColorAttachmentState := vk.PipelineColorBlendAttachmentState {
@@ -181,7 +187,8 @@ main :: proc()
 	PipelineRenderingCi := vk.PipelineRenderingCreateInfo {
 		sType = .PIPELINE_RENDERING_CREATE_INFO,
 		colorAttachmentCount = 1,
-		pColorAttachmentFormats = &Swapchain.Format,
+		pColorAttachmentFormats = &Swapchain.ColorFormat,
+		depthAttachmentFormat = Swapchain.DepthFormat,
 	}
 
 	PipelineCi := vk.GraphicsPipelineCreateInfo {
@@ -267,8 +274,10 @@ main :: proc()
 		// Command buffer recording goes here
 		// ...
 		CommandBeginInfo := vk.CommandBufferBeginInfo {sType = .COMMAND_BUFFER_BEGIN_INFO}
-		ClearColor := vk.ClearColorValue{float32 = {48.0 / 255, 10.0 / 255, 36.0 / 255, 1.0}}
-		ClearValue := vk.ClearValue{color = ClearColor}
+		ClearColorValue := vk.ClearColorValue{float32 = {48.0 / 255, 10.0 / 255, 36.0 / 255, 1.0}}
+		ClearDepthValue := vk.ClearDepthStencilValue {depth = 1.0, stencil = 0}
+		ClearColor := vk.ClearValue{color = ClearColorValue}
+		ClearDepth := vk.ClearValue{depthStencil = ClearDepthValue}
 
 		Viewport := vk.Viewport{0, 0, f32(SCR_WIDTH), f32(SCR_HEIGHT), 0, 1}
 		Scissor := vk.Rect2D{{0, 0}, {u32(SCR_WIDTH), u32(SCR_HEIGHT)}}
@@ -279,15 +288,25 @@ main :: proc()
 			imageLayout = .ATTACHMENT_OPTIMAL,
 			loadOp = .CLEAR,
 			storeOp = .STORE,
-			clearValue = ClearValue,
+			clearValue = ClearColor,
+		}
+
+		DepthAttachmentInfo := vk.RenderingAttachmentInfo {
+			sType = .RENDERING_ATTACHMENT_INFO,
+			imageView = Swapchain.DepthImageView,
+			imageLayout = .ATTACHMENT_OPTIMAL,
+			loadOp = .CLEAR,
+			storeOp = .STORE,
+			clearValue = ClearDepth,
 		}
 
 		RenderingInfo := vk.RenderingInfo {
 			sType = .RENDERING_INFO,
 			layerCount = 1,
+			renderArea = Scissor,
 			colorAttachmentCount = 1,
 			pColorAttachments = &ColorAttachmentInfo,
-			renderArea = Scissor,
+			pDepthAttachment = &DepthAttachmentInfo,
 		}
 
 		WriteBarrier := vk.ImageMemoryBarrier {

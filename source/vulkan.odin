@@ -179,6 +179,7 @@ CreateDevice :: proc(Instance : instance) -> device
 
 	DeviceFeatures13.sType = .PHYSICAL_DEVICE_VULKAN_1_3_FEATURES
 	DeviceFeatures13.dynamicRendering = true
+	DeviceFeatures13.synchronization2 = true
 
 	DeviceCi := vk.DeviceCreateInfo {
 		sType = .DEVICE_CREATE_INFO,
@@ -222,10 +223,15 @@ CreateDevice :: proc(Instance : instance) -> device
 swapchain :: struct
 {
 	Swapchain : vk.SwapchainKHR,
-	Format : vk.Format,
+	ColorFormat : vk.Format,
+	DepthFormat : vk.Format,
 
 	Images : []vk.Image,
 	ImageViews : []vk.ImageView,
+
+	DepthImage : vk.Image,
+	DepthImageView : vk.ImageView,
+	DepthImageMemory : vk.DeviceMemory,
 }
 
 CreateSwapchain :: proc(Device : device, Instance : instance) -> swapchain
@@ -247,7 +253,7 @@ CreateSwapchain :: proc(Device : device, Instance : instance) -> swapchain
 		if Format.format == .R8G8B8A8_UNORM ||
 		   Format.format == .B8G8R8A8_UNORM
 	   {
-		   Swapchain.Format = Format.format
+		   Swapchain.ColorFormat = Format.format
 		   break
 	   }
 	}
@@ -261,7 +267,7 @@ CreateSwapchain :: proc(Device : device, Instance : instance) -> swapchain
 		sType = .SWAPCHAIN_CREATE_INFO_KHR,
 		surface = Instance.Surface,
 		minImageCount = 2,
-		imageFormat = Swapchain.Format,
+		imageFormat = Swapchain.ColorFormat,
 		imageColorSpace = .SRGB_NONLINEAR,
 		imageExtent = {
 			width = SCR_WIDTH,
@@ -294,7 +300,7 @@ CreateSwapchain :: proc(Device : device, Instance : instance) -> swapchain
 			sType = .IMAGE_VIEW_CREATE_INFO,
 			image = Image,
 			viewType = .D2,
-			format = Swapchain.Format,
+			format = Swapchain.ColorFormat,
 			subresourceRange = {
 				aspectMask = {.COLOR},
 				layerCount = 1,
@@ -304,6 +310,75 @@ CreateSwapchain :: proc(Device : device, Instance : instance) -> swapchain
 
 		vk.CreateImageView(Device.Device, &ImageViewCi, nil, &Swapchain.ImageViews[Idx])
 		assert(Swapchain.ImageViews[Idx] != 0)
+	}
+
+	///////////////////////////////////////////////////////////////////////////
+	// Depth buffer
+
+	Swapchain.DepthFormat = .D32_SFLOAT
+
+	DepthImageCi := vk.ImageCreateInfo {
+		sType = .IMAGE_CREATE_INFO,
+		imageType = .D2,
+		format = Swapchain.DepthFormat,
+		extent = {SCR_WIDTH, SCR_HEIGHT, 1},
+		mipLevels = 1,
+		arrayLayers = 1,
+		samples = {._1},
+		tiling = .OPTIMAL,
+		usage = {.DEPTH_STENCIL_ATTACHMENT},
+		sharingMode =.EXCLUSIVE,
+		queueFamilyIndexCount = 1,
+		pQueueFamilyIndices = &GraphicsFamily,
+		initialLayout = .UNDEFINED,
+	}
+
+	VK_CHECK(vk.CreateImage(Device.Device, &DepthImageCi, nil, &Swapchain.DepthImage))
+
+	DepthImageMemoryRequirements : vk.MemoryRequirements
+	vk.GetImageMemoryRequirements(Device.Device, Swapchain.DepthImage, &DepthImageMemoryRequirements)
+
+	DepthImageAi := vk.MemoryAllocateInfo {
+		sType = .MEMORY_ALLOCATE_INFO,
+		allocationSize = DepthImageMemoryRequirements.size,
+		memoryTypeIndex = SelectMemoryType(Device.MemoryProperties, DepthImageMemoryRequirements.memoryTypeBits, {.DEVICE_LOCAL})
+	}
+
+	VK_CHECK(vk.AllocateMemory(Device.Device, &DepthImageAi, nil, &Swapchain.DepthImageMemory))
+
+	vk.BindImageMemory(Device.Device, Swapchain.DepthImage, Swapchain.DepthImageMemory, 0)
+
+	DepthImageViewCi := vk.ImageViewCreateInfo {
+		sType = .IMAGE_VIEW_CREATE_INFO,
+		image = Swapchain.DepthImage,
+		viewType = .D2,
+		format = DepthImageCi.format,
+		subresourceRange = {
+			aspectMask = {.DEPTH},
+			levelCount = 1,
+			layerCount = 1,
+		},
+	}
+
+	VK_CHECK(vk.CreateImageView(Device.Device, &DepthImageViewCi, nil, &Swapchain.DepthImageView))
+
+	// Transition depth image layout to optimal
+	{
+		CommandBuffer := BeginCommandList(Device)
+
+		Barrier := vk.ImageMemoryBarrier {
+			sType = .IMAGE_MEMORY_BARRIER,
+			image = Swapchain.DepthImage,
+			oldLayout = .UNDEFINED,
+			newLayout = .DEPTH_ATTACHMENT_OPTIMAL,
+			srcQueueFamilyIndex = vk.QUEUE_FAMILY_IGNORED,
+			dstQueueFamilyIndex = vk.QUEUE_FAMILY_IGNORED,
+			subresourceRange = DepthImageViewCi.subresourceRange,
+		}
+
+		vk.CmdPipelineBarrier(CommandBuffer, {}, {}, {}, 0, {}, 0, nil, 1, &Barrier)
+
+		SubmitCommandList(Device, CommandBuffer)
 	}
 
 	return Swapchain
