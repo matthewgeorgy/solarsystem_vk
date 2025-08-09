@@ -49,9 +49,14 @@ main :: proc()
 	// Vertex buffers
 
 	Vertices := [?]f32 {
-		 0.0, -0.5,		1.0, 0.0, 0.0,
-		 0.5,  0.5,		0.0, 1.0, 0.0,
-		-0.5,  0.5,		0.0, 0.0, 1.0,
+		-0.5, -0.5,		1.0, 0.0, 0.0,
+		 0.5, -0.5,		0.0, 1.0, 0.0,
+		 0.5,  0.5,		0.0, 0.0, 1.0,
+		-0.5,  0.5,		1.0, 1.0, 1.0,
+	}
+	Indices := [?]u32 {
+		0, 1, 2,
+		2, 3, 0,
 	}
 
 	VertexBufferDesc := buffer_desc {
@@ -60,7 +65,14 @@ main :: proc()
 		BindFlags = {.VERTEX_BUFFER},
 	}
 
+	IndexBufferDesc := buffer_desc {
+		Size = size_of(Indices),
+		Usage = .DEFAULT,
+		BindFlags = {.INDEX_BUFFER},
+	}
+
 	VertexBuffer := CreateBuffer(Device, &VertexBufferDesc, &Vertices[0])
+	IndexBuffer := CreateBuffer(Device, &IndexBufferDesc, &Indices[0])
 
 	///////////////////////////////////////////////////////////////////////////
 	// Vertex buffer binding
@@ -312,7 +324,8 @@ main :: proc()
 			vk.CmdSetViewport(CommandBuffer, 0, 1, &Viewport)
 			vk.CmdSetScissor(CommandBuffer, 0, 1, &Scissor)
 			vk.CmdBindVertexBuffers(CommandBuffer, 0, 1, &VertexBuffer.Handle, &Offsets[0])
-			vk.CmdDraw(CommandBuffer, 3, 1, 0, 0)
+			vk.CmdBindIndexBuffer(CommandBuffer, IndexBuffer.Handle, 0, .UINT32)
+			vk.CmdDrawIndexed(CommandBuffer, len(Indices), 1, 0, 0, 0)
 			vk.CmdEndRendering(CommandBuffer)
 			vk.CmdPipelineBarrier(CommandBuffer, {.COLOR_ATTACHMENT_OUTPUT}, {.BOTTOM_OF_PIPE}, {}, 0, nil, 0, nil, 1, &ReadBarrier)
 		VK_CHECK(vk.EndCommandBuffer(CommandBuffer))
