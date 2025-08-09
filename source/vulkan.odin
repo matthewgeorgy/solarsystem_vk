@@ -309,42 +309,137 @@ CreateSwapchain :: proc(Device : device, Instance : instance) -> swapchain
 	return Swapchain
 }
 
+usage_flag :: enum u32
+{
+	DEFAULT = 0,	// CPU no access, GPU read/write
+	UPLOAD = 1,		// CPU write, GPU read
+}
+
+bind_flags :: distinct bit_set[bind_flag; u32]
+bind_flag :: enum u32
+{
+	NONE = 0,
+	VERTEX_BUFFER = 1,
+	INDEX_BUFFER = 2,
+}
+
+buffer_desc :: struct
+{
+	Size : vk.DeviceSize,
+	Usage : usage_flag,
+	BindFlags : bind_flags,
+}
+
 buffer :: struct
 {
 	Handle : vk.Buffer,
 	Memory : vk.DeviceMemory,
-	Data : rawptr,
+
 	Size : vk.DeviceSize,
+	Data : rawptr, // only used for UPLOAD buffers
 }
 
-CreateBuffer :: proc(Device : device, Size : vk.DeviceSize, UsageFlags : vk.BufferUsageFlags, MemoryFlags : vk.MemoryPropertyFlags) -> buffer
+CreateBuffer :: proc(Device : device, Desc : ^buffer_desc, InitialData : rawptr = nil) -> buffer
+{
+	Buffer := _CreateBuffer(Device, Desc)
+
+	if InitialData != nil
+	{
+		if Desc.Usage == .DEFAULT
+		{
+			StagingDesc := buffer_desc {
+				Size = Desc.Size,
+				Usage = .UPLOAD,
+			}
+
+			StagingBuffer := _CreateBuffer(Device, &StagingDesc)
+
+			_MapAndCopyBufferData(Device, StagingBuffer, InitialData)
+
+			CopyBuffer(Device, StagingBuffer, Buffer)
+
+			vk.FreeMemory(Device.Device, StagingBuffer.Memory, nil)
+			vk.DestroyBuffer(Device.Device, StagingBuffer.Handle, nil)
+		}
+		else
+		{
+			vk.MapMemory(Device.Device, Buffer.Memory, 0, Buffer.Size, {}, &Buffer.Data)
+			libc.memcpy(Buffer.Data, InitialData, uint(Buffer.Size))
+		}
+	}
+	else
+	{
+		if Desc.Usage == .UPLOAD
+		{
+			vk.MapMemory(Device.Device, Buffer.Memory, 0, Buffer.Size, {}, &Buffer.Data)
+		}
+	}
+
+	return Buffer
+}
+
+_MapAndCopyBufferData :: proc(Device : device, Buffer : buffer, SrcData : rawptr)
+{
+	Ptr : rawptr
+
+	vk.MapMemory(Device.Device, Buffer.Memory, 0, Buffer.Size, {}, &Ptr)
+	libc.memcpy(Ptr, SrcData, uint(Buffer.Size))
+	vk.UnmapMemory(Device.Device, Buffer.Memory)
+}
+
+_CreateBuffer :: proc(Device : device, Desc : ^buffer_desc) -> buffer
 {
 	Buffer : buffer
 
+	UsageFlags : vk.BufferUsageFlags
+	MemoryFlags : vk.MemoryPropertyFlags
+
+	// Bind flags, which Vulkan calls 'usage flags'
+	if .VERTEX_BUFFER in Desc.BindFlags
+	{
+		UsageFlags += {.VERTEX_BUFFER}
+	}
+	if .INDEX_BUFFER in Desc.BindFlags
+	{
+		UsageFlags += {.INDEX_BUFFER}
+	}
+
+	if Desc.Usage == .DEFAULT
+	{
+		MemoryFlags += {.DEVICE_LOCAL}
+		UsageFlags += {.TRANSFER_DST}
+	}
+	else if Desc.Usage == .UPLOAD
+	{
+		MemoryFlags += {.HOST_VISIBLE, .HOST_COHERENT}
+		UsageFlags += {.TRANSFER_SRC}
+	}
+
 	BufferCi := vk.BufferCreateInfo {
 		sType = .BUFFER_CREATE_INFO,
-		size = Size,
-		usage = UsageFlags,
+		size = Desc.Size,
 		sharingMode = .EXCLUSIVE,
+		usage = UsageFlags,
 	}
 
 	VK_CHECK(vk.CreateBuffer(Device.Device, &BufferCi, nil, &Buffer.Handle))
 
 	MemoryRequirements : vk.MemoryRequirements
-
 	vk.GetBufferMemoryRequirements(Device.Device, Buffer.Handle, &MemoryRequirements)
+
+	MemoryTypeIndex := SelectMemoryType(Device.MemoryProperties, MemoryRequirements.memoryTypeBits, MemoryFlags)
 
 	BufferAi := vk.MemoryAllocateInfo {
 		sType = .MEMORY_ALLOCATE_INFO,
 		allocationSize = MemoryRequirements.size,
-		memoryTypeIndex = SelectMemoryType(Device.MemoryProperties, MemoryRequirements.memoryTypeBits, MemoryFlags)
+		memoryTypeIndex = MemoryTypeIndex,
 	}
 
 	VK_CHECK(vk.AllocateMemory(Device.Device, &BufferAi, nil, &Buffer.Memory))
 
 	vk.BindBufferMemory(Device.Device, Buffer.Handle, Buffer.Memory, 0)
 
-	Buffer.Size = Size
+	Buffer.Size = Desc.Size
 
 	return Buffer
 }
