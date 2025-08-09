@@ -351,6 +351,19 @@ CreateBuffer :: proc(Device : device, Size : vk.DeviceSize, UsageFlags : vk.Buff
 
 CopyBuffer :: proc(Device : device, SrcBuffer, DstBuffer : buffer)
 {
+	CommandBuffer := BeginCommandList(Device)
+
+	CopyRegion := vk.BufferCopy {
+		size = SrcBuffer.Size,
+	}
+
+	vk.CmdCopyBuffer(CommandBuffer, SrcBuffer.Handle, DstBuffer.Handle, 1, &CopyRegion)
+
+	SubmitCommandList(Device, CommandBuffer)
+}
+
+BeginCommandList :: proc(Device : device) -> vk.CommandBuffer
+{
 	CommandBuffer : vk.CommandBuffer
 
 	CommandBufferAi := vk.CommandBufferAllocateInfo {
@@ -367,12 +380,15 @@ CopyBuffer :: proc(Device : device, SrcBuffer, DstBuffer : buffer)
 		flags = {.ONE_TIME_SUBMIT},
 	}
 
-	CopyRegion := vk.BufferCopy {
-		size = SrcBuffer.Size,
-	}
-
 	vk.BeginCommandBuffer(CommandBuffer, &BeginInfo)
-		vk.CmdCopyBuffer(CommandBuffer, SrcBuffer.Handle, DstBuffer.Handle, 1, &CopyRegion)
+
+	return CommandBuffer
+}
+
+SubmitCommandList :: proc(Device : device, CommandBuffer : vk.CommandBuffer)
+{
+	CommandBuffer := CommandBuffer
+
 	vk.EndCommandBuffer(CommandBuffer)
 
 	SubmitInfo := vk.SubmitInfo {
