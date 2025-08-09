@@ -37,76 +37,7 @@ main :: proc()
 	///////////////////////////////////////////////////////////////////////////
 	// Swapchain
 
-	SurfaceFormats : []vk.SurfaceFormatKHR
-	SurfaceFormatCount : u32
-	ChosenFormat : vk.Format
-
-	vk.GetPhysicalDeviceSurfaceFormatsKHR(Device.PhysicalDevice, Instance.Surface, &SurfaceFormatCount, nil)
-	SurfaceFormats = make([]vk.SurfaceFormatKHR, SurfaceFormatCount)
-	vk.GetPhysicalDeviceSurfaceFormatsKHR(Device.PhysicalDevice, Instance.Surface, &SurfaceFormatCount, raw_data(SurfaceFormats))
-
-	for Format in SurfaceFormats
-	{
-		if Format.format == .R8G8B8A8_UNORM ||
-		   Format.format == .B8G8R8A8_UNORM
-	   {
-		   ChosenFormat = Format.format
-		   break
-	   }
-	}
-
-	SwapchainCi := vk.SwapchainCreateInfoKHR {
-		sType = .SWAPCHAIN_CREATE_INFO_KHR,
-		surface = Instance.Surface,
-		minImageCount = 2,
-		imageFormat = ChosenFormat,
-		imageColorSpace = .SRGB_NONLINEAR,
-		imageExtent = {
-			width = SCR_WIDTH,
-			height = SCR_HEIGHT,
-		},
-		imageArrayLayers = 1,
-		imageUsage = {.COLOR_ATTACHMENT},
-		queueFamilyIndexCount = 1,
-		pQueueFamilyIndices = &Device.GraphicsFamily,
-		preTransform = {.IDENTITY},
-		compositeAlpha = {.OPAQUE},
-		presentMode = .IMMEDIATE,
-	}
-
-	Swapchain : vk.SwapchainKHR
-
-	VK_CHECK(vk.CreateSwapchainKHR(Device.Device, &SwapchainCi, nil, &Swapchain))
-
-	///////////////////////////////////////////////////////////////////////////
-	// Swapchain images
-
-	SwapchainImages : []vk.Image
-	SwapchainImageViews : []vk.ImageView
-	SwapchainImageCount : u32
-
-	vk.GetSwapchainImagesKHR(Device.Device, Swapchain, &SwapchainImageCount, nil)
-	SwapchainImages = make([]vk.Image, SwapchainImageCount)
-	SwapchainImageViews = make([]vk.ImageView, SwapchainImageCount)
-	vk.GetSwapchainImagesKHR(Device.Device, Swapchain, &SwapchainImageCount, raw_data(SwapchainImages))
-
-	for Image, Idx in SwapchainImages
-	{
-		ImageViewCi := vk.ImageViewCreateInfo {
-			sType = .IMAGE_VIEW_CREATE_INFO,
-			image = Image,
-			viewType = .D2,
-			format = ChosenFormat,
-			subresourceRange = {
-				aspectMask = {.COLOR},
-				layerCount = 1,
-				levelCount = 1,
-			}
-		}
-
-		vk.CreateImageView(Device.Device, &ImageViewCi, nil, &SwapchainImageViews[Idx])
-		assert(SwapchainImageViews[Idx] != 0)
-	}
+	Swapchain := CreateSwapchain(Device, Instance)
 
 	///////////////////////////////////////////////////////////////////////////
 	// Shaders
@@ -264,7 +195,7 @@ main :: proc()
 	PipelineRenderingCi := vk.PipelineRenderingCreateInfo {
 		sType = .PIPELINE_RENDERING_CREATE_INFO,
 		colorAttachmentCount = 1,
-		pColorAttachmentFormats = &ChosenFormat,
+		pColorAttachmentFormats = &Swapchain.Format,
 	}
 
 	PipelineCi := vk.GraphicsPipelineCreateInfo {
@@ -353,7 +284,7 @@ main :: proc()
 		vk.WaitForFences(Device.Device, 1, &Fence, true, max(u64))
 		vk.ResetFences(Device.Device, 1, &Fence)
 
-		vk.AcquireNextImageKHR(Device.Device, Swapchain, max(u64), AcquireSemaphore, {}, &ImageIndex)
+		vk.AcquireNextImageKHR(Device.Device, Swapchain.Swapchain, max(u64), AcquireSemaphore, {}, &ImageIndex)
 		vk.ResetCommandBuffer(CommandBuffer, {})
 
 		// Command buffer recording goes here
@@ -367,7 +298,7 @@ main :: proc()
 
 		ColorAttachmentInfo := vk.RenderingAttachmentInfo {
 			sType = .RENDERING_ATTACHMENT_INFO,
-			imageView = SwapchainImageViews[ImageIndex],
+			imageView = Swapchain.ImageViews[ImageIndex],
 			imageLayout = .ATTACHMENT_OPTIMAL,
 			loadOp = .CLEAR,
 			storeOp = .STORE,
@@ -387,7 +318,7 @@ main :: proc()
 			dstAccessMask = {.COLOR_ATTACHMENT_WRITE},
 			oldLayout = .UNDEFINED,
 			newLayout = .COLOR_ATTACHMENT_OPTIMAL,
-			image = SwapchainImages[ImageIndex],
+			image = Swapchain.Images[ImageIndex],
 			subresourceRange = {
 				aspectMask = {.COLOR},
 				levelCount = 1,
@@ -400,7 +331,7 @@ main :: proc()
 			srcAccessMask = {.COLOR_ATTACHMENT_WRITE},
 			oldLayout = .COLOR_ATTACHMENT_OPTIMAL,
 			newLayout = .PRESENT_SRC_KHR,
-			image = SwapchainImages[ImageIndex],
+			image = Swapchain.Images[ImageIndex],
 			subresourceRange = {
 				aspectMask = {.COLOR},
 				levelCount = 1,
@@ -439,7 +370,7 @@ main :: proc()
 		PresentInfo := vk.PresentInfoKHR{
 			sType = .PRESENT_INFO_KHR,
 			swapchainCount = 1,
-			pSwapchains = &Swapchain,
+			pSwapchains = &Swapchain.Swapchain,
 			pImageIndices = &ImageIndex,
 			waitSemaphoreCount = 1,
 			pWaitSemaphores = &ReleaseSemaphore,

@@ -206,3 +206,93 @@ CreateDevice :: proc(Instance : instance) -> device
 	return Device
 }
 
+swapchain :: struct
+{
+	Swapchain : vk.SwapchainKHR,
+	Format : vk.Format,
+
+	Images : []vk.Image,
+	ImageViews : []vk.ImageView,
+}
+
+CreateSwapchain :: proc(Device : device, Instance : instance) -> swapchain
+{
+	Swapchain : swapchain
+
+	///////////////////////////////////////////////////////////////////////////
+	// Format
+
+	SurfaceFormats : []vk.SurfaceFormatKHR
+	SurfaceFormatCount : u32
+
+	vk.GetPhysicalDeviceSurfaceFormatsKHR(Device.PhysicalDevice, Instance.Surface, &SurfaceFormatCount, nil)
+	SurfaceFormats = make([]vk.SurfaceFormatKHR, SurfaceFormatCount)
+	vk.GetPhysicalDeviceSurfaceFormatsKHR(Device.PhysicalDevice, Instance.Surface, &SurfaceFormatCount, raw_data(SurfaceFormats))
+
+	for Format in SurfaceFormats
+	{
+		if Format.format == .R8G8B8A8_UNORM ||
+		   Format.format == .B8G8R8A8_UNORM
+	   {
+		   Swapchain.Format = Format.format
+		   break
+	   }
+	}
+
+	///////////////////////////////////////////////////////////////////////////
+	// Swapchain
+
+	GraphicsFamily := Device.GraphicsFamily
+
+	SwapchainCi := vk.SwapchainCreateInfoKHR {
+		sType = .SWAPCHAIN_CREATE_INFO_KHR,
+		surface = Instance.Surface,
+		minImageCount = 2,
+		imageFormat = Swapchain.Format,
+		imageColorSpace = .SRGB_NONLINEAR,
+		imageExtent = {
+			width = SCR_WIDTH,
+			height = SCR_HEIGHT,
+		},
+		imageArrayLayers = 1,
+		imageUsage = {.COLOR_ATTACHMENT},
+		queueFamilyIndexCount = 1,
+		pQueueFamilyIndices = &GraphicsFamily,
+		preTransform = {.IDENTITY},
+		compositeAlpha = {.OPAQUE},
+		presentMode = .IMMEDIATE,
+	}
+
+	VK_CHECK(vk.CreateSwapchainKHR(Device.Device, &SwapchainCi, nil, &Swapchain.Swapchain))
+
+	///////////////////////////////////////////////////////////////////////////
+	// Swapchain images
+
+	SwapchainImageCount : u32
+
+	vk.GetSwapchainImagesKHR(Device.Device, Swapchain.Swapchain, &SwapchainImageCount, nil)
+	Swapchain.Images = make([]vk.Image, SwapchainImageCount)
+	Swapchain.ImageViews = make([]vk.ImageView, SwapchainImageCount)
+	vk.GetSwapchainImagesKHR(Device.Device, Swapchain.Swapchain, &SwapchainImageCount, raw_data(Swapchain.Images))
+
+	for Image, Idx in Swapchain.Images
+	{
+		ImageViewCi := vk.ImageViewCreateInfo {
+			sType = .IMAGE_VIEW_CREATE_INFO,
+			image = Image,
+			viewType = .D2,
+			format = Swapchain.Format,
+			subresourceRange = {
+				aspectMask = {.COLOR},
+				layerCount = 1,
+				levelCount = 1,
+			}
+		}
+
+		vk.CreateImageView(Device.Device, &ImageViewCi, nil, &Swapchain.ImageViews[Idx])
+		assert(Swapchain.ImageViews[Idx] != 0)
+	}
+
+	return Swapchain
+}
+
