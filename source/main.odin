@@ -54,15 +54,18 @@ main :: proc()
 		-0.5,  0.5,		0.0, 0.0, 1.0,
 	}
 
-	VertexBuffer := CreateBuffer(Device, size_of(Vertices), {.VERTEX_BUFFER}, {.HOST_VISIBLE, .HOST_COHERENT})
+	StagingBuffer := CreateBuffer(Device, size_of(Vertices), {.TRANSFER_SRC}, {.HOST_VISIBLE, .HOST_COHERENT})
+	VertexBuffer := CreateBuffer(Device, size_of(Vertices), {.VERTEX_BUFFER, .TRANSFER_DST}, {.DEVICE_LOCAL})
 
 	{
 		Ptr : rawptr
 
-		vk.MapMemory(Device.Device, VertexBuffer.Memory, 0, VertexBuffer.Size, {}, &Ptr)
-			libc.memcpy(Ptr, &Vertices[0], uint(VertexBuffer.Size))
-		vk.UnmapMemory(Device.Device, VertexBuffer.Memory)
+		vk.MapMemory(Device.Device, StagingBuffer.Memory, 0, StagingBuffer.Size, {}, &Ptr)
+			libc.memcpy(Ptr, &Vertices[0], uint(StagingBuffer.Size))
+		vk.UnmapMemory(Device.Device, StagingBuffer.Memory)
 	}
+
+	CopyBuffer(Device, StagingBuffer, VertexBuffer)
 
 	///////////////////////////////////////////////////////////////////////////
 	// Vertex buffer binding

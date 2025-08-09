@@ -349,3 +349,41 @@ CreateBuffer :: proc(Device : device, Size : vk.DeviceSize, UsageFlags : vk.Buff
 	return Buffer
 }
 
+CopyBuffer :: proc(Device : device, SrcBuffer, DstBuffer : buffer)
+{
+	CommandBuffer : vk.CommandBuffer
+
+	CommandBufferAi := vk.CommandBufferAllocateInfo {
+		sType = .COMMAND_BUFFER_ALLOCATE_INFO,
+		level = .PRIMARY,
+		commandPool = Device.CommandPool,
+		commandBufferCount = 1,
+	}
+
+	VK_CHECK(vk.AllocateCommandBuffers(Device.Device, &CommandBufferAi, &CommandBuffer))
+
+	BeginInfo := vk.CommandBufferBeginInfo {
+		sType = .COMMAND_BUFFER_BEGIN_INFO,
+		flags = {.ONE_TIME_SUBMIT},
+	}
+
+	CopyRegion := vk.BufferCopy {
+		size = SrcBuffer.Size,
+	}
+
+	vk.BeginCommandBuffer(CommandBuffer, &BeginInfo)
+		vk.CmdCopyBuffer(CommandBuffer, SrcBuffer.Handle, DstBuffer.Handle, 1, &CopyRegion)
+	vk.EndCommandBuffer(CommandBuffer)
+
+	SubmitInfo := vk.SubmitInfo {
+		sType = .SUBMIT_INFO,
+		commandBufferCount = 1,
+		pCommandBuffers = &CommandBuffer,
+	}
+
+	vk.QueueSubmit(Device.GraphicsQueue, 1, &SubmitInfo, 0)
+	vk.QueueWaitIdle(Device.GraphicsQueue)
+
+	vk.FreeCommandBuffers(Device.Device, Device.CommandPool, 1, &CommandBuffer)
+}
+
