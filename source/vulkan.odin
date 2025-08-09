@@ -149,7 +149,6 @@ CreateDevice :: proc(Instance : instance) -> device
 	QueueCis : [dynamic]vk.DeviceQueueCreateInfo
 	QueuePriority : f32 = 1
 	DeviceFeatures : vk.PhysicalDeviceFeatures
-	DeviceFeatures13 : vk.PhysicalDeviceVulkan13Features
 
 	// Graphics queue
 	{
@@ -177,13 +176,27 @@ CreateDevice :: proc(Instance : instance) -> device
 
 	vk.GetPhysicalDeviceFeatures(Device.PhysicalDevice, &DeviceFeatures)
 
-	DeviceFeatures13.sType = .PHYSICAL_DEVICE_VULKAN_1_3_FEATURES
-	DeviceFeatures13.dynamicRendering = true
-	DeviceFeatures13.synchronization2 = true
+	DeviceFeatures13 := vk.PhysicalDeviceVulkan13Features {
+		sType = .PHYSICAL_DEVICE_VULKAN_1_3_FEATURES,
+		dynamicRendering = true,
+		synchronization2 = true,
+	}
+
+	DeviceFeatures12 := vk.PhysicalDeviceVulkan12Features {
+		sType = .PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
+		pNext = &DeviceFeatures13,
+		descriptorIndexing = true,
+		descriptorBindingSampledImageUpdateAfterBind = true,
+		descriptorBindingStorageImageUpdateAfterBind = true,
+		descriptorBindingStorageBufferUpdateAfterBind = true,
+		descriptorBindingPartiallyBound = true,
+		runtimeDescriptorArray = true,
+		scalarBlockLayout = true,
+	}
 
 	DeviceCi := vk.DeviceCreateInfo {
 		sType = .DEVICE_CREATE_INFO,
-		pNext = &DeviceFeatures13,
+		pNext = &DeviceFeatures12,
 		enabledExtensionCount = len(DeviceExtensions),
 		ppEnabledExtensionNames = &DeviceExtensions[0],
 		pQueueCreateInfos = raw_data(QueueCis),
