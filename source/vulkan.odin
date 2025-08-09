@@ -89,6 +89,8 @@ device :: struct
 
 	GraphicsQueue : vk.Queue,
 	PresentQueue : vk.Queue,
+
+	CommandPool : vk.CommandPool,
 }
 
 CreateDevice :: proc(Instance : instance) -> device
@@ -202,6 +204,17 @@ CreateDevice :: proc(Instance : instance) -> device
 	{
 		fmt.println("Failed to get queues")
 	}
+
+	///////////////////////////////////////////////////////////////////////////
+	// Command pool
+
+	CommandPoolCi := vk.CommandPoolCreateInfo {
+		sType = .COMMAND_POOL_CREATE_INFO,
+		flags = {.RESET_COMMAND_BUFFER},
+		queueFamilyIndex = Device.GraphicsFamily,
+	}
+
+	VK_CHECK(vk.CreateCommandPool(Device.Device, &CommandPoolCi, nil, &Device.CommandPool))
 
 	return Device
 }

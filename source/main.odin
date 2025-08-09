@@ -199,20 +199,11 @@ main :: proc()
 	///////////////////////////////////////////////////////////////////////////
 	// Command buffers
 
-	CommandPool : vk.CommandPool
 	CommandBuffers : [FRAMEBUFFER_COUNT]vk.CommandBuffer
-
-	CommandPoolCi := vk.CommandPoolCreateInfo {
-		sType = .COMMAND_POOL_CREATE_INFO,
-		flags = {.RESET_COMMAND_BUFFER},
-		queueFamilyIndex = Device.GraphicsFamily,
-	}
-
-	VK_CHECK(vk.CreateCommandPool(Device.Device, &CommandPoolCi, nil, &CommandPool))
 
 	CommandBufferAi := vk.CommandBufferAllocateInfo {
 		sType = .COMMAND_BUFFER_ALLOCATE_INFO,
-		commandPool = CommandPool,
+		commandPool = Device.CommandPool,
 		level = .PRIMARY,
 		commandBufferCount = FRAMEBUFFER_COUNT,
 	}
