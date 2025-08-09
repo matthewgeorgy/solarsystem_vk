@@ -296,3 +296,43 @@ CreateSwapchain :: proc(Device : device, Instance : instance) -> swapchain
 	return Swapchain
 }
 
+buffer :: struct
+{
+	Handle : vk.Buffer,
+	Memory : vk.DeviceMemory,
+	Data : rawptr,
+	Size : vk.DeviceSize,
+}
+
+CreateBuffer :: proc(Device : device, Size : vk.DeviceSize, UsageFlags : vk.BufferUsageFlags, MemoryFlags : vk.MemoryPropertyFlags) -> buffer
+{
+	Buffer : buffer
+
+	BufferCi := vk.BufferCreateInfo {
+		sType = .BUFFER_CREATE_INFO,
+		size = Size,
+		usage = UsageFlags,
+		sharingMode = .EXCLUSIVE,
+	}
+
+	VK_CHECK(vk.CreateBuffer(Device.Device, &BufferCi, nil, &Buffer.Handle))
+
+	MemoryRequirements : vk.MemoryRequirements
+
+	vk.GetBufferMemoryRequirements(Device.Device, Buffer.Handle, &MemoryRequirements)
+
+	BufferAi := vk.MemoryAllocateInfo {
+		sType = .MEMORY_ALLOCATE_INFO,
+		allocationSize = MemoryRequirements.size,
+		memoryTypeIndex = SelectMemoryType(Device.MemoryProperties, MemoryRequirements.memoryTypeBits, MemoryFlags)
+	}
+
+	VK_CHECK(vk.AllocateMemory(Device.Device, &BufferAi, nil, &Buffer.Memory))
+
+	vk.BindBufferMemory(Device.Device, Buffer.Handle, Buffer.Memory, 0)
+
+	Buffer.Size = Size
+
+	return Buffer
+}
+

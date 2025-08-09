@@ -48,44 +48,20 @@ main :: proc()
 	///////////////////////////////////////////////////////////////////////////
 	// Vertex buffers
 
-	VertexBuffer : vk.Buffer
-	VertexBufferMemory : vk.DeviceMemory
-
 	Vertices := [?]f32 {
 		 0.0, -0.5,		1.0, 0.0, 0.0,
 		 0.5,  0.5,		0.0, 1.0, 0.0,
 		-0.5,  0.5,		0.0, 0.0, 1.0,
 	}
 
-	VertexBufferCi := vk.BufferCreateInfo {
-		sType = .BUFFER_CREATE_INFO,
-		size = size_of(Vertices),
-		usage = {.VERTEX_BUFFER},
-		sharingMode = .EXCLUSIVE,
-	}
-
-	VK_CHECK(vk.CreateBuffer(Device.Device, &VertexBufferCi, nil, &VertexBuffer))
-
-	MemoryRequirements : vk.MemoryRequirements
-
-	vk.GetBufferMemoryRequirements(Device.Device, VertexBuffer, &MemoryRequirements)
-
-	VertexBufferAi := vk.MemoryAllocateInfo {
-		sType = .MEMORY_ALLOCATE_INFO,
-		allocationSize = MemoryRequirements.size,
-		memoryTypeIndex = SelectMemoryType(Device.MemoryProperties, MemoryRequirements.memoryTypeBits, {.HOST_VISIBLE, .HOST_COHERENT}),
-	}
-
-	VK_CHECK(vk.AllocateMemory(Device.Device, &VertexBufferAi, nil, &VertexBufferMemory))
-
-	vk.BindBufferMemory(Device.Device, VertexBuffer, VertexBufferMemory, 0)
+	VertexBuffer := CreateBuffer(Device, size_of(Vertices), {.VERTEX_BUFFER}, {.HOST_VISIBLE, .HOST_COHERENT})
 
 	{
 		Ptr : rawptr
 
-		vk.MapMemory(Device.Device, VertexBufferMemory, 0, VertexBufferCi.size, {}, &Ptr)
-			libc.memcpy(Ptr, &Vertices[0], uint(VertexBufferCi.size))
-		vk.UnmapMemory(Device.Device, VertexBufferMemory)
+		vk.MapMemory(Device.Device, VertexBuffer.Memory, 0, VertexBuffer.Size, {}, &Ptr)
+			libc.memcpy(Ptr, &Vertices[0], uint(VertexBuffer.Size))
+		vk.UnmapMemory(Device.Device, VertexBuffer.Memory)
 	}
 
 	///////////////////////////////////////////////////////////////////////////
@@ -346,7 +322,7 @@ main :: proc()
 			vk.CmdBindPipeline(CommandBuffer, .GRAPHICS, Pipeline)
 			vk.CmdSetViewport(CommandBuffer, 0, 1, &Viewport)
 			vk.CmdSetScissor(CommandBuffer, 0, 1, &Scissor)
-			vk.CmdBindVertexBuffers(CommandBuffer, 0, 1, &VertexBuffer, &Offsets[0])
+			vk.CmdBindVertexBuffers(CommandBuffer, 0, 1, &VertexBuffer.Handle, &Offsets[0])
 			vk.CmdDraw(CommandBuffer, 3, 1, 0, 0)
 			vk.CmdEndRendering(CommandBuffer)
 			vk.CmdPipelineBarrier(CommandBuffer, {.COLOR_ATTACHMENT_OUTPUT}, {.BOTTOM_OF_PIPE}, {}, 0, nil, 0, nil, 1, &ReadBarrier)
