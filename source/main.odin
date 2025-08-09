@@ -30,116 +30,9 @@ main :: proc()
 	Instance := CreateInstance(Window)
 
 	///////////////////////////////////////////////////////////////////////////
-	// Physical device
+	// Device
 
-	DeviceCount : u32 = 1
-	PhysicalDevice : vk.PhysicalDevice
-	MemoryProperties : vk.PhysicalDeviceMemoryProperties
-
-	// TODO(matthew): Technically incorrect, but I only have one GPU...
-	vk.EnumeratePhysicalDevices(Instance.Instance, &DeviceCount, &PhysicalDevice)
-
-	vk.GetPhysicalDeviceMemoryProperties(PhysicalDevice, &MemoryProperties)
-
-	///////////////////////////////////////////////////////////////////////////
-	// Queue families
-
-	QueueFamilyCount : u32
-	TempGraphics : u32 = 0xFFFFFFFF
-	TempPresent : u32 = 0xFFFFFFFF
-	GraphicsFamily : u32
-	PresentFamily : u32
-	QueueFamilyProperties : []vk.QueueFamilyProperties
-	PresentSupport : b32
-
-	vk.GetPhysicalDeviceQueueFamilyProperties(PhysicalDevice, &QueueFamilyCount, nil)
-	QueueFamilyProperties = make([]vk.QueueFamilyProperties, QueueFamilyCount)
-	vk.GetPhysicalDeviceQueueFamilyProperties(PhysicalDevice, &QueueFamilyCount, raw_data(QueueFamilyProperties))
-
-	for Queue, Idx in QueueFamilyProperties
-	{
-		if .GRAPHICS in Queue.queueFlags
-		{
-			TempGraphics = u32(Idx)
-		}
-
-		PresentSupport = false
-		vk.GetPhysicalDeviceSurfaceSupportKHR(PhysicalDevice, u32(Idx), Instance.Surface, &PresentSupport)
-		if PresentSupport
-		{
-			TempPresent = u32(Idx)
-		}
-	}
-
-	GraphicsFamily = TempGraphics
-	PresentFamily = TempPresent
-
-	///////////////////////////////////////////////////////////////////////////
-	// Logical device
-
-	Device : vk.Device
-	DeviceExtensions := [?]cstring { "VK_KHR_swapchain", }
-	QueueCis : [dynamic]vk.DeviceQueueCreateInfo
-	QueuePriority : f32 = 1
-	DeviceFeatures : vk.PhysicalDeviceFeatures
-	DeviceFeatures13 : vk.PhysicalDeviceVulkan13Features
-
-	// Graphics queue
-	{
-		QueueCi := vk.DeviceQueueCreateInfo {
-			sType = .DEVICE_QUEUE_CREATE_INFO,
-			queueFamilyIndex = GraphicsFamily,
-			queueCount = 1,
-			pQueuePriorities = &QueuePriority,
-		}
-
-		append(&QueueCis, QueueCi)
-	}
-
-	// Present queue
-	{
-		QueueCi := vk.DeviceQueueCreateInfo {
-			sType = .DEVICE_QUEUE_CREATE_INFO,
-			queueFamilyIndex = PresentFamily,
-			queueCount = 1,
-			pQueuePriorities = &QueuePriority,
-		}
-
-		append(&QueueCis, QueueCi)
-	}
-
-	vk.GetPhysicalDeviceFeatures(PhysicalDevice, &DeviceFeatures)
-
-	DeviceFeatures13.sType = .PHYSICAL_DEVICE_VULKAN_1_3_FEATURES
-	DeviceFeatures13.dynamicRendering = true
-
-	DeviceCi := vk.DeviceCreateInfo {
-		sType = .DEVICE_CREATE_INFO,
-		pNext = &DeviceFeatures13,
-		enabledExtensionCount = len(DeviceExtensions),
-		ppEnabledExtensionNames = &DeviceExtensions[0],
-		pQueueCreateInfos = raw_data(QueueCis),
-		queueCreateInfoCount = cast(u32)len(QueueCis),
-		pEnabledFeatures = &DeviceFeatures,
-	}
-
-	VK_CHECK(vk.CreateDevice(PhysicalDevice, &DeviceCi, nil, &Device))
-
-	vk.load_proc_addresses(Device)
-
-	///////////////////////////////////////////////////////////////////////////
-	// Queues
-
-	GraphicsQueue, PresentQueue : vk.Queue
-
-	vk.GetDeviceQueue(Device, GraphicsFamily, 0, &GraphicsQueue)
-	vk.GetDeviceQueue(Device, PresentFamily, 0, &PresentQueue)
-
-	if GraphicsQueue == nil || PresentQueue == nil
-	{
-		fmt.println("Failed to get queues")
-		return
-	}
+	Device := CreateDevice(Instance)
 
 	///////////////////////////////////////////////////////////////////////////
 	// Swapchain
@@ -148,9 +41,9 @@ main :: proc()
 	SurfaceFormatCount : u32
 	ChosenFormat : vk.Format
 
-	vk.GetPhysicalDeviceSurfaceFormatsKHR(PhysicalDevice, Instance.Surface, &SurfaceFormatCount, nil)
+	vk.GetPhysicalDeviceSurfaceFormatsKHR(Device.PhysicalDevice, Instance.Surface, &SurfaceFormatCount, nil)
 	SurfaceFormats = make([]vk.SurfaceFormatKHR, SurfaceFormatCount)
-	vk.GetPhysicalDeviceSurfaceFormatsKHR(PhysicalDevice, Instance.Surface, &SurfaceFormatCount, raw_data(SurfaceFormats))
+	vk.GetPhysicalDeviceSurfaceFormatsKHR(Device.PhysicalDevice, Instance.Surface, &SurfaceFormatCount, raw_data(SurfaceFormats))
 
 	for Format in SurfaceFormats
 	{
@@ -175,7 +68,7 @@ main :: proc()
 		imageArrayLayers = 1,
 		imageUsage = {.COLOR_ATTACHMENT},
 		queueFamilyIndexCount = 1,
-		pQueueFamilyIndices = &GraphicsFamily,
+		pQueueFamilyIndices = &Device.GraphicsFamily,
 		preTransform = {.IDENTITY},
 		compositeAlpha = {.OPAQUE},
 		presentMode = .IMMEDIATE,
@@ -183,7 +76,7 @@ main :: proc()
 
 	Swapchain : vk.SwapchainKHR
 
-	VK_CHECK(vk.CreateSwapchainKHR(Device, &SwapchainCi, nil, &Swapchain))
+	VK_CHECK(vk.CreateSwapchainKHR(Device.Device, &SwapchainCi, nil, &Swapchain))
 
 	///////////////////////////////////////////////////////////////////////////
 	// Swapchain images
@@ -192,10 +85,10 @@ main :: proc()
 	SwapchainImageViews : []vk.ImageView
 	SwapchainImageCount : u32
 
-	vk.GetSwapchainImagesKHR(Device, Swapchain, &SwapchainImageCount, nil)
+	vk.GetSwapchainImagesKHR(Device.Device, Swapchain, &SwapchainImageCount, nil)
 	SwapchainImages = make([]vk.Image, SwapchainImageCount)
 	SwapchainImageViews = make([]vk.ImageView, SwapchainImageCount)
-	vk.GetSwapchainImagesKHR(Device, Swapchain, &SwapchainImageCount, raw_data(SwapchainImages))
+	vk.GetSwapchainImagesKHR(Device.Device, Swapchain, &SwapchainImageCount, raw_data(SwapchainImages))
 
 	for Image, Idx in SwapchainImages
 	{
@@ -211,15 +104,15 @@ main :: proc()
 			}
 		}
 
-		vk.CreateImageView(Device, &ImageViewCi, nil, &SwapchainImageViews[Idx])
+		vk.CreateImageView(Device.Device, &ImageViewCi, nil, &SwapchainImageViews[Idx])
 		assert(SwapchainImageViews[Idx] != 0)
 	}
 
 	///////////////////////////////////////////////////////////////////////////
 	// Shaders
 
-	VsModule := CreateShader(Device, "build/vert.spv")
-	FsModule := CreateShader(Device, "build/frag.spv")
+	VsModule := CreateShader(Device.Device, "build/vert.spv")
+	FsModule := CreateShader(Device.Device, "build/frag.spv")
 
 	///////////////////////////////////////////////////////////////////////////
 	// Vertex buffers
@@ -240,28 +133,28 @@ main :: proc()
 		sharingMode = .EXCLUSIVE,
 	}
 
-	VK_CHECK(vk.CreateBuffer(Device, &VertexBufferCi, nil, &VertexBuffer))
+	VK_CHECK(vk.CreateBuffer(Device.Device, &VertexBufferCi, nil, &VertexBuffer))
 
 	MemoryRequirements : vk.MemoryRequirements
 
-	vk.GetBufferMemoryRequirements(Device, VertexBuffer, &MemoryRequirements)
+	vk.GetBufferMemoryRequirements(Device.Device, VertexBuffer, &MemoryRequirements)
 
 	VertexBufferAi := vk.MemoryAllocateInfo {
 		sType = .MEMORY_ALLOCATE_INFO,
 		allocationSize = MemoryRequirements.size,
-		memoryTypeIndex = SelectMemoryType(MemoryProperties, MemoryRequirements.memoryTypeBits, {.HOST_VISIBLE, .HOST_COHERENT}),
+		memoryTypeIndex = SelectMemoryType(Device.MemoryProperties, MemoryRequirements.memoryTypeBits, {.HOST_VISIBLE, .HOST_COHERENT}),
 	}
 
-	VK_CHECK(vk.AllocateMemory(Device, &VertexBufferAi, nil, &VertexBufferMemory))
+	VK_CHECK(vk.AllocateMemory(Device.Device, &VertexBufferAi, nil, &VertexBufferMemory))
 
-	vk.BindBufferMemory(Device, VertexBuffer, VertexBufferMemory, 0)
+	vk.BindBufferMemory(Device.Device, VertexBuffer, VertexBufferMemory, 0)
 
 	{
 		Ptr : rawptr
 
-		vk.MapMemory(Device, VertexBufferMemory, 0, VertexBufferCi.size, {}, &Ptr)
+		vk.MapMemory(Device.Device, VertexBufferMemory, 0, VertexBufferCi.size, {}, &Ptr)
 			libc.memcpy(Ptr, &Vertices[0], uint(VertexBufferCi.size))
-		vk.UnmapMemory(Device, VertexBufferMemory)
+		vk.UnmapMemory(Device.Device, VertexBufferMemory)
 	}
 
 	///////////////////////////////////////////////////////////////////////////
@@ -297,7 +190,7 @@ main :: proc()
 
 	PipelineLayout : vk.PipelineLayout
 
-	VK_CHECK(vk.CreatePipelineLayout(Device, &PipelineLayoutCi, nil, &PipelineLayout))
+	VK_CHECK(vk.CreatePipelineLayout(Device.Device, &PipelineLayoutCi, nil, &PipelineLayout))
 
 	///////////////////////////////////////////////////////////////////////////
 	// Pipeline
@@ -394,7 +287,7 @@ main :: proc()
 
 	Pipeline : vk.Pipeline
 
-	VK_CHECK(vk.CreateGraphicsPipelines(Device, 0, 1, &PipelineCi, nil, &Pipeline))
+	VK_CHECK(vk.CreateGraphicsPipelines(Device.Device, 0, 1, &PipelineCi, nil, &Pipeline))
 
 	///////////////////////////////////////////////////////////////////////////
 	// Command buffers
@@ -405,10 +298,10 @@ main :: proc()
 	CommandPoolCi := vk.CommandPoolCreateInfo {
 		sType = .COMMAND_POOL_CREATE_INFO,
 		flags = {.RESET_COMMAND_BUFFER},
-		queueFamilyIndex = GraphicsFamily,
+		queueFamilyIndex = Device.GraphicsFamily,
 	}
 
-	VK_CHECK(vk.CreateCommandPool(Device, &CommandPoolCi, nil, &CommandPool))
+	VK_CHECK(vk.CreateCommandPool(Device.Device, &CommandPoolCi, nil, &CommandPool))
 
 	CommandBufferAi := vk.CommandBufferAllocateInfo {
 		sType = .COMMAND_BUFFER_ALLOCATE_INFO,
@@ -417,7 +310,7 @@ main :: proc()
 		commandBufferCount = FRAMEBUFFER_COUNT,
 	}
 
-	VK_CHECK(vk.AllocateCommandBuffers(Device, &CommandBufferAi, &CommandBuffers[0]))
+	VK_CHECK(vk.AllocateCommandBuffers(Device.Device, &CommandBufferAi, &CommandBuffers[0]))
 
 	///////////////////////////////////////////////////////////////////////////
 	// Sync objects
@@ -436,9 +329,9 @@ main :: proc()
 
 	for I in 0..<FRAMEBUFFER_COUNT
 	{
-		VK_CHECK(vk.CreateSemaphore(Device, &SemaphoreCi, nil, &AcquireSemaphores[I]))
-		VK_CHECK(vk.CreateSemaphore(Device, &SemaphoreCi, nil, &ReleaseSemaphores[I]))
-		VK_CHECK(vk.CreateFence(Device, &FenceCi, nil, &Fences[I]))
+		VK_CHECK(vk.CreateSemaphore(Device.Device, &SemaphoreCi, nil, &AcquireSemaphores[I]))
+		VK_CHECK(vk.CreateSemaphore(Device.Device, &SemaphoreCi, nil, &ReleaseSemaphores[I]))
+		VK_CHECK(vk.CreateFence(Device.Device, &FenceCi, nil, &Fences[I]))
 	}
 
 	///////////////////////////////////////////////////////////////////////////
@@ -457,10 +350,10 @@ main :: proc()
 		ReleaseSemaphore := ReleaseSemaphores[FrameIndex]
 		Fence := Fences[FrameIndex]
 
-		vk.WaitForFences(Device, 1, &Fence, true, max(u64))
-		vk.ResetFences(Device, 1, &Fence)
+		vk.WaitForFences(Device.Device, 1, &Fence, true, max(u64))
+		vk.ResetFences(Device.Device, 1, &Fence)
 
-		vk.AcquireNextImageKHR(Device, Swapchain, max(u64), AcquireSemaphore, {}, &ImageIndex)
+		vk.AcquireNextImageKHR(Device.Device, Swapchain, max(u64), AcquireSemaphore, {}, &ImageIndex)
 		vk.ResetCommandBuffer(CommandBuffer, {})
 
 		// Command buffer recording goes here
@@ -541,7 +434,7 @@ main :: proc()
 			pCommandBuffers = &CommandBuffer,
 		}
 
-		VK_CHECK(vk.QueueSubmit(GraphicsQueue, 1, &SubmitInfo, Fence))
+		VK_CHECK(vk.QueueSubmit(Device.GraphicsQueue, 1, &SubmitInfo, Fence))
 
 		PresentInfo := vk.PresentInfoKHR{
 			sType = .PRESENT_INFO_KHR,
@@ -552,7 +445,7 @@ main :: proc()
 			pWaitSemaphores = &ReleaseSemaphore,
 		}
 
-		vk.QueuePresentKHR(PresentQueue, &PresentInfo)
+		vk.QueuePresentKHR(Device.PresentQueue, &PresentInfo)
 
 		FrameIndex = (FrameIndex + 1) % FRAMEBUFFER_COUNT
 	}
