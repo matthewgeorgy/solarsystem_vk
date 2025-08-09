@@ -409,6 +409,7 @@ bind_flag :: enum u32
 	NONE = 0,
 	VERTEX_BUFFER = 1,
 	INDEX_BUFFER = 2,
+	STORAGE_BUFFER = 3,
 }
 
 buffer_desc :: struct
@@ -490,6 +491,10 @@ _CreateBuffer :: proc(Device : device, Desc : ^buffer_desc) -> buffer
 	if .INDEX_BUFFER in Desc.BindFlags
 	{
 		UsageFlags += {.INDEX_BUFFER}
+	}
+	if .STORAGE_BUFFER in Desc.BindFlags
+	{
+		UsageFlags += {.STORAGE_BUFFER}
 	}
 
 	if Desc.Usage == .DEFAULT

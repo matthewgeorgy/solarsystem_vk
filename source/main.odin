@@ -10,6 +10,16 @@ SCR_WIDTH			:: 1024
 SCR_HEIGHT			:: 768
 FRAMEBUFFER_COUNT 	:: 2
 
+transform :: struct
+{
+	World, View, Proj : m4,
+}
+
+push_constant :: struct
+{
+	FrameIndex : u32,
+}
+
 main :: proc()
 {
 	///////////////////////////////////////////////////////////////////////////
@@ -162,6 +172,44 @@ main :: proc()
 	DescriptorSet : vk.DescriptorSet
 
 	VK_CHECK(vk.AllocateDescriptorSets(Device.Device, &DescriptorSetCi, &DescriptorSet))
+
+	///////////////////////////////////////////////////////////////////////////
+	// Uniform buffers
+
+	Transform : transform
+	TransformBuffers : [FRAMEBUFFER_COUNT]buffer
+	TransformBufferDesc := buffer_desc {
+		Size = size_of(transform),
+		Usage = .UPLOAD,
+		BindFlags = {.STORAGE_BUFFER},
+	}
+
+	ResourceID : u32 = 0
+
+	for I in 0..<FRAMEBUFFER_COUNT
+	{
+		TransformBuffers[I] = CreateBuffer(Device, &TransformBufferDesc)
+
+		BufferInfo := vk.DescriptorBufferInfo {
+			buffer = TransformBuffers[I].Handle,
+			offset = 0,
+			range = size_of(transform),
+		}
+
+		DescriptorWrite := vk.WriteDescriptorSet {
+			sType = .WRITE_DESCRIPTOR_SET,
+			dstSet = DescriptorSet,
+			dstBinding = 0,
+			dstArrayElement = ResourceID,
+			descriptorCount = 1,
+			descriptorType = .STORAGE_BUFFER,
+			pBufferInfo = &BufferInfo
+		}
+
+		vk.UpdateDescriptorSets(Device.Device, 1, &DescriptorWrite, 0, nil)
+
+		ResourceID += 1
+	}
 
 	///////////////////////////////////////////////////////////////////////////
 	// Pipeline layout
@@ -333,6 +381,7 @@ main :: proc()
 
 	ImageIndex : u32
 	FrameIndex : u32
+	Time : f32
 
 	for !glfw.WindowShouldClose(Window)
 	{
@@ -349,6 +398,12 @@ main :: proc()
 
 		vk.AcquireNextImageKHR(Device.Device, Swapchain.Swapchain, max(u64), AcquireSemaphore, {}, &ImageIndex)
 		vk.ResetCommandBuffer(CommandBuffer, {})
+
+		// Uniform buffers
+		Transform.World = Mat4Rotate(Time, v3{0, 0, 1})
+		Transform.View = Mat4LookAtRH(v3{2, 2, 2}, v3{0, 0, 0}, v3{0, 1, 0})
+		Transform.Proj = Mat4PerspectiveRH(45, f32(SCR_WIDTH) / f32(SCR_HEIGHT), 0.1, 1000.0)
+		libc.memcpy(TransformBuffers[FrameIndex].Data, &Transform, size_of(Transform))
 
 		// Command buffer recording goes here
 		// ...
@@ -414,6 +469,10 @@ main :: proc()
 			}
 		}
 
+		PushConstant := push_constant {
+			FrameIndex = FrameIndex,
+		}
+
 		Offsets := [1]vk.DeviceSize{}
 		VK_CHECK(vk.BeginCommandBuffer(CommandBuffer, &CommandBeginInfo))
 			vk.CmdPipelineBarrier(CommandBuffer, {.TOP_OF_PIPE}, {.COLOR_ATTACHMENT_OUTPUT}, {}, 0, nil, 0, nil, 1, &WriteBarrier)
@@ -423,6 +482,8 @@ main :: proc()
 			vk.CmdSetScissor(CommandBuffer, 0, 1, &Scissor)
 			vk.CmdBindVertexBuffers(CommandBuffer, 0, 1, &VertexBuffer.Handle, &Offsets[0])
 			vk.CmdBindIndexBuffer(CommandBuffer, IndexBuffer.Handle, 0, .UINT32)
+			vk.CmdBindDescriptorSets(CommandBuffer, .GRAPHICS, PipelineLayout, 0, 1, &DescriptorSet, 0, nil)
+			vk.CmdPushConstants(CommandBuffer, PipelineLayout, PushConstantRange.stageFlags, 0, size_of(push_constant), &PushConstant)
 			vk.CmdDrawIndexed(CommandBuffer, len(Indices), 1, 0, 0, 0)
 			vk.CmdEndRendering(CommandBuffer)
 			vk.CmdPipelineBarrier(CommandBuffer, {.COLOR_ATTACHMENT_OUTPUT}, {.BOTTOM_OF_PIPE}, {}, 0, nil, 0, nil, 1, &ReadBarrier)
@@ -455,6 +516,7 @@ main :: proc()
 		vk.QueuePresentKHR(Device.PresentQueue, &PresentInfo)
 
 		FrameIndex = (FrameIndex + 1) % FRAMEBUFFER_COUNT
+		Time += 0.1
 	}
 }
 
