@@ -645,3 +645,86 @@ SelectMemoryType :: proc(MemoryProperties : vk.PhysicalDeviceMemoryProperties, T
 	return 0
 }
 
+// Buffers
+BUFFER_BINDING	:: 0
+BUFFER_COUNT	:: 1024
+
+descriptor_set :: struct
+{
+	Handle : vk.DescriptorSet,
+	Layout : vk.DescriptorSetLayout,
+
+	CurrentBufferID : u32,
+}
+
+CreateGlobalDescriptorSet :: proc(Device : device) -> descriptor_set
+{
+	GlobalDescriptorSet : descriptor_set
+
+	// Pool
+	PoolSizes := [?]vk.DescriptorPoolSize {
+		{
+			type = .STORAGE_BUFFER,
+			descriptorCount = BUFFER_COUNT
+		},
+	}
+
+	DescriptorPoolCi := vk.DescriptorPoolCreateInfo {
+		sType = .DESCRIPTOR_POOL_CREATE_INFO,
+		flags = {.UPDATE_AFTER_BIND},
+		maxSets = 1,
+		poolSizeCount = len(PoolSizes),
+		pPoolSizes = &PoolSizes[0],
+	}
+
+	DescriptorPool : vk.DescriptorPool
+	VK_CHECK(vk.CreateDescriptorPool(Device.Device, &DescriptorPoolCi, nil, &DescriptorPool))
+
+	LayoutBindings := [?]vk.DescriptorSetLayoutBinding {
+		{
+			binding = BUFFER_BINDING,
+			descriptorType = .STORAGE_BUFFER,
+			descriptorCount = BUFFER_COUNT,
+			stageFlags = vk.ShaderStageFlags_ALL_GRAPHICS,
+		},
+	}
+
+	BindingFlags := [?]vk.DescriptorBindingFlags {
+		{.PARTIALLY_BOUND, .UPDATE_AFTER_BIND},
+	}
+
+	SetLayoutBindingFlags := vk.DescriptorSetLayoutBindingFlagsCreateInfo {
+		sType = .DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO,
+		bindingCount = len(BindingFlags),
+		pBindingFlags = &BindingFlags[0],
+	}
+
+	// Global Descriptor set
+	{
+		DescriptorSetLayoutCi := vk.DescriptorSetLayoutCreateInfo {
+			sType = .DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+			pNext = &SetLayoutBindingFlags,
+			flags = {.UPDATE_AFTER_BIND_POOL},
+			bindingCount = len(LayoutBindings),
+			pBindings = &LayoutBindings[0],
+		}
+
+		VK_CHECK(vk.CreateDescriptorSetLayout(Device.Device, &DescriptorSetLayoutCi, nil, &GlobalDescriptorSet.Layout))
+
+		// Descriptor set
+		DescriptorSetCi := vk.DescriptorSetAllocateInfo {
+			sType = .DESCRIPTOR_SET_ALLOCATE_INFO,
+			descriptorPool = DescriptorPool,
+			descriptorSetCount = 1,
+			pSetLayouts = &GlobalDescriptorSet.Layout,
+		}
+
+		VK_CHECK(vk.AllocateDescriptorSets(Device.Device, &DescriptorSetCi, &GlobalDescriptorSet.Handle))
+	}
+
+	// ID 0 is reserved as being invalid
+	GlobalDescriptorSet.CurrentBufferID = 1
+
+	return GlobalDescriptorSet
+}
+

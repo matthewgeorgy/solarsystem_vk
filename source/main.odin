@@ -111,67 +111,7 @@ main :: proc()
 	///////////////////////////////////////////////////////////////////////////
 	// Bindless descriptors
 
-	BUFFER_BINDING 	:: 0
-	BUFFER_COUNT	:: 1024
-
-	// Pool
-	PoolSizes := [?]vk.DescriptorPoolSize {
-		{
-			type = .STORAGE_BUFFER,
-			descriptorCount = BUFFER_COUNT,
-		},
-	}
-
-	DescriptorPoolCi := vk.DescriptorPoolCreateInfo {
-		sType = .DESCRIPTOR_POOL_CREATE_INFO,
-		flags = {.UPDATE_AFTER_BIND},
-		maxSets = 1,
-		poolSizeCount = len(PoolSizes),
-		pPoolSizes = &PoolSizes[0],
-	}
-
-	DescriptorPool : vk.DescriptorPool
-	VK_CHECK(vk.CreateDescriptorPool(Device.Device, &DescriptorPoolCi, nil, &DescriptorPool))
-
-	LayoutBindings := [?]vk.DescriptorSetLayoutBinding {
-		{
-			binding = BUFFER_BINDING,
-			descriptorType = .STORAGE_BUFFER,
-			descriptorCount = BUFFER_COUNT,
-			stageFlags = {.VERTEX, .FRAGMENT, .GEOMETRY, .COMPUTE},
-		},
-	}
-
-	BindingFlags := vk.DescriptorBindingFlags{.PARTIALLY_BOUND, .UPDATE_AFTER_BIND}
-	SetLayoutBindingFlags := vk.DescriptorSetLayoutBindingFlagsCreateInfo {
-		sType = .DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO,
-		bindingCount = 1,
-		pBindingFlags = &BindingFlags,
-	}
-
-	// Descriptor set layout
-	DescriptorSetLayoutCi := vk.DescriptorSetLayoutCreateInfo {
-		sType = .DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
-		pNext = &SetLayoutBindingFlags,
-		flags = {.UPDATE_AFTER_BIND_POOL},
-		bindingCount = len(LayoutBindings),
-		pBindings = &LayoutBindings[0],
-	}
-
-	DescriptorSetLayout : vk.DescriptorSetLayout
-	VK_CHECK(vk.CreateDescriptorSetLayout(Device.Device, &DescriptorSetLayoutCi, nil, &DescriptorSetLayout))
-
-	// Descriptor set
-	DescriptorSetCi := vk.DescriptorSetAllocateInfo {
-		sType = .DESCRIPTOR_SET_ALLOCATE_INFO,
-		descriptorPool = DescriptorPool,
-		descriptorSetCount = 1,
-		pSetLayouts = &DescriptorSetLayout,
-	}
-
-	DescriptorSet : vk.DescriptorSet
-
-	VK_CHECK(vk.AllocateDescriptorSets(Device.Device, &DescriptorSetCi, &DescriptorSet))
+	GlobalDescriptorSet := CreateGlobalDescriptorSet(Device)
 
 	///////////////////////////////////////////////////////////////////////////
 	// Uniform buffers
@@ -198,7 +138,7 @@ main :: proc()
 
 		DescriptorWrite := vk.WriteDescriptorSet {
 			sType = .WRITE_DESCRIPTOR_SET,
-			dstSet = DescriptorSet,
+			dstSet = GlobalDescriptorSet.Handle,
 			dstBinding = 0,
 			dstArrayElement = ResourceID,
 			descriptorCount = 1,
@@ -215,13 +155,13 @@ main :: proc()
 	// Pipeline layout
 
 	DescriptorSetLayouts := [?]vk.DescriptorSetLayout {
-		DescriptorSetLayout,
+		GlobalDescriptorSet.Layout,
 	}
 
 	PushConstantRange := vk.PushConstantRange {
 		offset = 0,
 		size = 128,	
-		stageFlags = {.VERTEX, .FRAGMENT, .GEOMETRY, .COMPUTE},
+		stageFlags = vk.ShaderStageFlags_ALL_GRAPHICS
 	}
 
 	PipelineLayoutCi := vk.PipelineLayoutCreateInfo {
@@ -482,7 +422,7 @@ main :: proc()
 			vk.CmdSetScissor(CommandBuffer, 0, 1, &Scissor)
 			vk.CmdBindVertexBuffers(CommandBuffer, 0, 1, &VertexBuffer.Handle, &Offsets[0])
 			vk.CmdBindIndexBuffer(CommandBuffer, IndexBuffer.Handle, 0, .UINT32)
-			vk.CmdBindDescriptorSets(CommandBuffer, .GRAPHICS, PipelineLayout, 0, 1, &DescriptorSet, 0, nil)
+			vk.CmdBindDescriptorSets(CommandBuffer, .GRAPHICS, PipelineLayout, 0, 1, &GlobalDescriptorSet.Handle, 0, nil)
 			vk.CmdPushConstants(CommandBuffer, PipelineLayout, PushConstantRange.stageFlags, 0, size_of(push_constant), &PushConstant)
 			vk.CmdDrawIndexed(CommandBuffer, len(Indices), 1, 0, 0, 0)
 			vk.CmdEndRendering(CommandBuffer)
