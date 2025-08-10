@@ -109,11 +109,6 @@ main :: proc()
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	// Bindless descriptors
-
-	GlobalDescriptorSet := CreateGlobalDescriptorSet(Device)
-
-	///////////////////////////////////////////////////////////////////////////
 	// Uniform buffers
 
 	Transform : transform
@@ -138,7 +133,7 @@ main :: proc()
 
 		DescriptorWrite := vk.WriteDescriptorSet {
 			sType = .WRITE_DESCRIPTOR_SET,
-			dstSet = GlobalDescriptorSet.Handle,
+			dstSet = Device.GlobalDescriptorSet.Handle,
 			dstBinding = 0,
 			dstArrayElement = ResourceID,
 			descriptorCount = 1,
@@ -155,7 +150,7 @@ main :: proc()
 	// Pipeline layout
 
 	DescriptorSetLayouts := [?]vk.DescriptorSetLayout {
-		GlobalDescriptorSet.Layout,
+		Device.GlobalDescriptorSet.Layout,
 	}
 
 	PushConstantRange := vk.PushConstantRange {
@@ -422,7 +417,7 @@ main :: proc()
 			vk.CmdSetScissor(CommandBuffer, 0, 1, &Scissor)
 			vk.CmdBindVertexBuffers(CommandBuffer, 0, 1, &VertexBuffer.Handle, &Offsets[0])
 			vk.CmdBindIndexBuffer(CommandBuffer, IndexBuffer.Handle, 0, .UINT32)
-			vk.CmdBindDescriptorSets(CommandBuffer, .GRAPHICS, PipelineLayout, 0, 1, &GlobalDescriptorSet.Handle, 0, nil)
+			vk.CmdBindDescriptorSets(CommandBuffer, .GRAPHICS, PipelineLayout, 0, 1, &Device.GlobalDescriptorSet.Handle, 0, nil)
 			vk.CmdPushConstants(CommandBuffer, PipelineLayout, PushConstantRange.stageFlags, 0, size_of(push_constant), &PushConstant)
 			vk.CmdDrawIndexed(CommandBuffer, len(Indices), 1, 0, 0, 0)
 			vk.CmdEndRendering(CommandBuffer)

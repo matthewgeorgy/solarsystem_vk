@@ -91,6 +91,8 @@ device :: struct
 	PresentQueue : vk.Queue,
 
 	CommandPool : vk.CommandPool,
+
+	GlobalDescriptorSet : ^descriptor_set,
 }
 
 CreateDevice :: proc(Instance : instance) -> device
@@ -229,6 +231,9 @@ CreateDevice :: proc(Instance : instance) -> device
 	}
 
 	VK_CHECK(vk.CreateCommandPool(Device.Device, &CommandPoolCi, nil, &Device.CommandPool))
+
+	Device.GlobalDescriptorSet = new(descriptor_set)
+	Device.GlobalDescriptorSet^ = CreateGlobalDescriptorSet(Device)
 
 	return Device
 }
