@@ -1,13 +1,13 @@
 struct ps_input
 {
 	float4 Pos : SV_Position;
-	float3 Color : COLOR;
+	float2 TexCoord : TEXCOORD;
 };
 
 struct vertex
 {
 	float2 Pos;
-	float3 Color;
+	float2 TexCoord;
 };
 
 struct transform
@@ -37,7 +37,7 @@ main(uint VertexID : SV_VertexID)
 	Output.Pos = mul(Transform.View, Output.Pos);
 	Output.Pos = mul(Transform.Proj, Output.Pos);
 
-	Output.Color = Input.Color;
+	Output.TexCoord = Input.TexCoord;
 
 	return Output;
 }
