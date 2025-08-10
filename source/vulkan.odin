@@ -414,7 +414,7 @@ bind_flag :: enum u32
 	NONE = 0,
 	VERTEX_BUFFER = 1,
 	INDEX_BUFFER = 2,
-	STORAGE_BUFFER = 3,
+	SHADER_RESOURCE = 3,
 }
 
 buffer_desc :: struct
@@ -471,7 +471,7 @@ CreateBuffer :: proc(Device : device, Desc : ^buffer_desc, InitialData : rawptr 
 		}
 	}
 
-	if .STORAGE_BUFFER in Desc.BindFlags
+	if .SHADER_RESOURCE in Desc.BindFlags
 	{
 		UpdateDescriptorSets_Buffer(Device, &Buffer)
 	}
@@ -504,7 +504,7 @@ _CreateBuffer :: proc(Device : device, Desc : ^buffer_desc) -> buffer
 	{
 		UsageFlags += {.INDEX_BUFFER}
 	}
-	if .STORAGE_BUFFER in Desc.BindFlags
+	if .SHADER_RESOURCE in Desc.BindFlags
 	{
 		UsageFlags += {.STORAGE_BUFFER}
 	}

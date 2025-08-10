@@ -1,13 +1,13 @@
-struct vs_input
-{
-	float2 Pos : POSITION0;
-	float3 Color : COLOR0;
-};
-
 struct ps_input
 {
 	float4 Pos : SV_Position;
 	float3 Color : COLOR;
+};
+
+struct vertex
+{
+	float2 Pos;
+	float3 Color;
 };
 
 struct transform
@@ -17,18 +17,21 @@ struct transform
 
 struct push_constants
 {
-	uint BufferID;
+	uint VertexBufferID;
+	uint TransformBufferID;
 };
 
 [[vk::push_constant]] push_constants PushConstants;
+StructuredBuffer<vertex> VertexBuffers[] : register(t0, space0);
 StructuredBuffer<transform> TransformBuffers[] : register(t0, space0);
 
 ps_input
-main(vs_input Input)
+main(uint VertexID : SV_VertexID)
 {
 	ps_input Output;
 
-	transform Transform = TransformBuffers[PushConstants.BufferID][0];
+	vertex Input = VertexBuffers[PushConstants.VertexBufferID][VertexID];
+	transform Transform = TransformBuffers[PushConstants.TransformBufferID][0];
 
 	Output.Pos = mul(Transform.World, float4(Input.Pos, 0.5, 1));
 	Output.Pos = mul(Transform.View, Output.Pos);

@@ -17,7 +17,8 @@ transform :: struct
 
 push_constant :: struct
 {
-	BufferID : u32,
+	VertexBufferID : u32,
+	TransformBufferID : u32,
 }
 
 main :: proc()
@@ -72,7 +73,7 @@ main :: proc()
 	VertexBufferDesc := buffer_desc {
 		Size = size_of(Vertices),
 		Usage = .DEFAULT,
-		BindFlags = {.VERTEX_BUFFER},
+		BindFlags = {.VERTEX_BUFFER, .SHADER_RESOURCE},
 	}
 
 	IndexBufferDesc := buffer_desc {
@@ -85,30 +86,6 @@ main :: proc()
 	IndexBuffer := CreateBuffer(Device, &IndexBufferDesc, &Indices[0])
 
 	///////////////////////////////////////////////////////////////////////////
-	// Vertex buffer binding
-
-	BindingDesc := vk.VertexInputBindingDescription {
-		binding = 0,
-		stride = 5 * size_of(f32),
-		inputRate = .VERTEX,
-	}
-
-	AttribDescs := [2]vk.VertexInputAttributeDescription {
-		{
-			location = 0,
-			binding = 0,
-			format = .R32G32_SFLOAT,
-			offset = 0,
-		},
-		{
-			location = 1,
-			binding = 0,
-			format = .R32G32B32_SFLOAT,
-			offset = 2 * size_of(f32),
-		}
-	}
-
-	///////////////////////////////////////////////////////////////////////////
 	// Uniform buffers
 
 	Transform : transform
@@ -116,10 +93,8 @@ main :: proc()
 	TransformBufferDesc := buffer_desc {
 		Size = size_of(transform),
 		Usage = .UPLOAD,
-		BindFlags = {.STORAGE_BUFFER},
+		BindFlags = {.SHADER_RESOURCE},
 	}
-
-	ResourceID : u32 = 0
 
 	for I in 0..<FRAMEBUFFER_COUNT
 	{
@@ -176,10 +151,6 @@ main :: proc()
 
 	VertexInput := vk.PipelineVertexInputStateCreateInfo {
 		sType = .PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
-		vertexBindingDescriptionCount = 1,
-		pVertexBindingDescriptions = &BindingDesc,
-		vertexAttributeDescriptionCount = len(AttribDescs),
-		pVertexAttributeDescriptions = &AttribDescs[0],
 	}
 
 	ViewportState := vk.PipelineViewportStateCreateInfo {
@@ -385,17 +356,16 @@ main :: proc()
 		}
 
 		PushConstant := push_constant {
-			BufferID = TransformBuffers[FrameIndex].BindlessID,
+			VertexBufferID = VertexBuffer.BindlessID,
+			TransformBufferID = TransformBuffers[FrameIndex].BindlessID,
 		}
 
-		Offsets := [1]vk.DeviceSize{}
 		VK_CHECK(vk.BeginCommandBuffer(CommandBuffer, &CommandBeginInfo))
 			vk.CmdPipelineBarrier(CommandBuffer, {.TOP_OF_PIPE}, {.COLOR_ATTACHMENT_OUTPUT}, {}, 0, nil, 0, nil, 1, &WriteBarrier)
 			vk.CmdBeginRendering(CommandBuffer, &RenderingInfo)
 			vk.CmdBindPipeline(CommandBuffer, .GRAPHICS, Pipeline)
 			vk.CmdSetViewport(CommandBuffer, 0, 1, &Viewport)
 			vk.CmdSetScissor(CommandBuffer, 0, 1, &Scissor)
-			vk.CmdBindVertexBuffers(CommandBuffer, 0, 1, &VertexBuffer.Handle, &Offsets[0])
 			vk.CmdBindIndexBuffer(CommandBuffer, IndexBuffer.Handle, 0, .UINT32)
 			vk.CmdBindDescriptorSets(CommandBuffer, .GRAPHICS, PipelineLayout, 0, 1, &Device.GlobalDescriptorSet.Handle, 0, nil)
 			vk.CmdPushConstants(CommandBuffer, PipelineLayout, PushConstantRange.stageFlags, 0, size_of(push_constant), &PushConstant)
