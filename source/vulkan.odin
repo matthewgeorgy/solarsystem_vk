@@ -766,3 +766,179 @@ UpdateDescriptorSets_Buffer :: proc(Device : device, Buffer : ^buffer)
 	Buffer.BindlessID = ResourceID
 }
 
+image_desc :: struct
+{
+	Width : u32,
+	Height : u32,
+	Format : vk.Format,
+	Usage : usage_flag,
+	BindFlags : bind_flags,
+}
+
+image :: struct
+{
+	Handle : vk.Image,
+	Memory : vk.DeviceMemory,
+	View : vk.ImageView,
+
+	Width : u32,
+	Height : u32,
+	Format : vk.Format,
+}
+
+CreateImage :: proc(Device : device, Desc : ^image_desc, InitialData : rawptr = nil) -> image
+{
+	Image : image
+
+	UsageFlags : vk.ImageUsageFlags
+	MemoryFlags : vk.MemoryPropertyFlags
+
+	if .SHADER_RESOURCE in Desc.BindFlags
+	{
+		UsageFlags += {.SAMPLED}
+	}
+
+	if Desc.Usage == .DEFAULT
+	{
+		MemoryFlags += {.DEVICE_LOCAL}
+		UsageFlags += {.TRANSFER_DST}
+	}
+
+	ImageCi := vk.ImageCreateInfo {
+		sType = .IMAGE_CREATE_INFO,
+		imageType = .D2,
+		extent = {
+			width = Desc.Width,
+			height = Desc.Height,
+			depth = 1,
+		},
+		mipLevels = 1,
+		arrayLayers = 1,
+		format = Desc.Format,
+		tiling = .OPTIMAL,
+		initialLayout = .UNDEFINED,
+		usage = UsageFlags,
+		samples = {._1},
+		sharingMode = .EXCLUSIVE,
+	}
+
+	VK_CHECK(vk.CreateImage(Device.Device, &ImageCi, nil, &Image.Handle))
+
+	MemoryRequirements : vk.MemoryRequirements
+	vk.GetImageMemoryRequirements(Device.Device, Image.Handle, &MemoryRequirements)
+
+	MemoryTypeIndex := SelectMemoryType(Device.MemoryProperties, MemoryRequirements.memoryTypeBits, MemoryFlags)
+
+	ImageAi := vk.MemoryAllocateInfo {
+		sType = .MEMORY_ALLOCATE_INFO,
+		allocationSize = MemoryRequirements.size,
+		memoryTypeIndex = MemoryTypeIndex,
+	}
+
+	VK_CHECK(vk.AllocateMemory(Device.Device, &ImageAi, nil, &Image.Memory))
+
+	vk.BindImageMemory(Device.Device, Image.Handle, Image.Memory, 0)
+
+	Image.Width = Desc.Width
+	Image.Height = Desc.Height
+	Image.Format = Desc.Format
+
+	ImageViewCi := vk.ImageViewCreateInfo {
+		sType = .IMAGE_VIEW_CREATE_INFO,
+		image = Image.Handle,
+		viewType = .D2,
+		format = Image.Format,
+		subresourceRange = {
+			aspectMask = {.COLOR},
+			levelCount = 1,
+			layerCount = 1,
+		},
+	}
+
+	VK_CHECK(vk.CreateImageView(Device.Device, &ImageViewCi, nil, &Image.View))
+
+	if InitialData != nil
+	{
+		ImageSize := vk.DeviceSize(Desc.Width * Desc.Height * 4)
+
+		StagingBufferDesc := buffer_desc {
+			Size = ImageSize,
+			Usage = .UPLOAD,
+		}
+
+		StagingBuffer := CreateBuffer(Device, &StagingBufferDesc, InitialData)
+
+		TransitionImageLayout(Device, Image, .UNDEFINED, .TRANSFER_DST_OPTIMAL)
+		CopyBufferToImage(Device, StagingBuffer, Image)
+		TransitionImageLayout(Device, Image, .TRANSFER_DST_OPTIMAL, .SHADER_READ_ONLY_OPTIMAL)
+
+		vk.FreeMemory(Device.Device, StagingBuffer.Memory, nil)
+		vk.DestroyBuffer(Device.Device, StagingBuffer.Handle, nil)
+	}
+
+	return Image
+}
+
+TransitionImageLayout :: proc(Device : device, Image : image, OldLayout, NewLayout : vk.ImageLayout)
+{
+	CommandBuffer := BeginCommandList(Device)
+
+	SrcStage, DstStage : vk.PipelineStageFlags
+
+	Barrier := vk.ImageMemoryBarrier {
+		sType = .IMAGE_MEMORY_BARRIER,
+		oldLayout = OldLayout,
+		newLayout = NewLayout,
+		srcQueueFamilyIndex = vk.QUEUE_FAMILY_IGNORED,
+		dstQueueFamilyIndex = vk.QUEUE_FAMILY_IGNORED,
+		image = Image.Handle,
+		subresourceRange = {
+			aspectMask = {.COLOR},
+			levelCount = 1,
+			layerCount = 1,
+		},
+		srcAccessMask = {}, // TODO below
+		dstAccessMask = {}, // TODO below
+	}
+
+	if OldLayout == .UNDEFINED && NewLayout == .TRANSFER_DST_OPTIMAL
+	{
+		Barrier.srcAccessMask = {}
+		Barrier.dstAccessMask = {.TRANSFER_WRITE}
+		SrcStage = {.TOP_OF_PIPE}
+		DstStage = {.TRANSFER}
+	}
+	else if OldLayout == .TRANSFER_DST_OPTIMAL && NewLayout == .SHADER_READ_ONLY_OPTIMAL
+	{
+		Barrier.srcAccessMask = {.TRANSFER_WRITE}
+		Barrier.dstAccessMask = {.SHADER_READ}
+		SrcStage = {.TRANSFER}
+		DstStage = {.FRAGMENT_SHADER}
+	}
+
+	vk.CmdPipelineBarrier(CommandBuffer, SrcStage, DstStage, {}, 0, nil, 0, nil, 1, &Barrier)
+
+	SubmitCommandList(Device, CommandBuffer)
+}
+
+CopyBufferToImage :: proc(Device : device, Buffer : buffer, Image : image)
+{
+	CommandBuffer := BeginCommandList(Device)
+
+	Region := vk.BufferImageCopy {
+		imageSubresource = {
+			aspectMask = {.COLOR},
+			layerCount = 1,
+		},
+		imageExtent = {
+			width = Image.Width,
+			height = Image.Height,
+			depth = 1,
+		},
+	}
+
+	vk.CmdCopyBufferToImage(CommandBuffer, Buffer.Handle, Image.Handle, .TRANSFER_DST_OPTIMAL, 1, &Region)
+
+	SubmitCommandList(Device, CommandBuffer)
+}
+
