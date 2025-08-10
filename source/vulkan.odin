@@ -82,6 +82,7 @@ device :: struct
 {
 	PhysicalDevice : vk.PhysicalDevice,
 	Device : vk.Device,
+	DeviceProperties : vk.PhysicalDeviceProperties,
 	MemoryProperties : vk.PhysicalDeviceMemoryProperties,
 
 	GraphicsFamily : u32,
@@ -109,6 +110,7 @@ CreateDevice :: proc(Instance : instance) -> device
 	// TODO(matthew): Technically incorrect, but I only have one GPU...
 	vk.EnumeratePhysicalDevices(Instance.Instance, &DeviceCount, &Device.PhysicalDevice)
 
+	vk.GetPhysicalDeviceProperties(Device.PhysicalDevice, &Device.DeviceProperties)
 	vk.GetPhysicalDeviceMemoryProperties(Device.PhysicalDevice, &Device.MemoryProperties)
 
 	///////////////////////////////////////////////////////////////////////////
@@ -940,5 +942,43 @@ CopyBufferToImage :: proc(Device : device, Buffer : buffer, Image : image)
 	vk.CmdCopyBufferToImage(CommandBuffer, Buffer.Handle, Image.Handle, .TRANSFER_DST_OPTIMAL, 1, &Region)
 
 	SubmitCommandList(Device, CommandBuffer)
+}
+
+sampler_desc :: struct
+{
+	Filter : vk.Filter,
+	AddressMode : vk.SamplerAddressMode,
+}
+
+sampler :: struct
+{
+	Handle : vk.Sampler,
+}
+
+CreateSampler :: proc(Device : device, Desc : ^sampler_desc) -> sampler
+{
+	Sampler : sampler
+
+	SamplerCi := vk.SamplerCreateInfo {
+		sType = .SAMPLER_CREATE_INFO,
+		minFilter = Desc.Filter,
+		magFilter = Desc.Filter,
+		addressModeU = Desc.AddressMode,
+		addressModeV = Desc.AddressMode,
+		addressModeW = Desc.AddressMode,
+		anisotropyEnable = true,
+		maxAnisotropy = Device.DeviceProperties.limits.maxSamplerAnisotropy,
+		borderColor = .INT_OPAQUE_BLACK,
+		unnormalizedCoordinates = false,
+		compareOp = .ALWAYS,
+		mipmapMode = .LINEAR,
+		mipLodBias = 0.0,
+		minLod = 0.0,
+		maxLod = 0.0,
+	}
+
+	VK_CHECK(vk.CreateSampler(Device.Device, &SamplerCi, nil, &Sampler.Handle))
+
+	return Sampler
 }
 
