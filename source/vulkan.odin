@@ -475,7 +475,7 @@ CreateBuffer :: proc(Device : device, Desc : ^buffer_desc, InitialData : rawptr 
 
 	if .SHADER_RESOURCE in Desc.BindFlags
 	{
-		UpdateDescriptorSets_Buffer(Device, &Buffer)
+		UpdateDescriptorSet(Device, &Buffer)
 	}
 
 	return Buffer
@@ -660,8 +660,16 @@ SelectMemoryType :: proc(MemoryProperties : vk.PhysicalDeviceMemoryProperties, T
 }
 
 // Buffers
-BUFFER_BINDING	:: 0
-BUFFER_COUNT	:: 1024
+BUFFER_BINDING			:: 0
+BUFFER_COUNT			:: 1024
+
+// Sampled image
+SAMPLED_IMAGE_BINDING	:: 1
+SAMPLED_IMAGE_COUNT		:: 1024
+
+// Samplers
+SAMPLER_BINDING			:: 2
+SAMPLER_COUNT			:: 1024
 
 descriptor_set :: struct
 {
@@ -669,6 +677,8 @@ descriptor_set :: struct
 	Layout : vk.DescriptorSetLayout,
 
 	CurrentBufferID : u32,
+	CurrentSampledImageID : u32,
+	CurrentSamplerID : u32,
 }
 
 CreateGlobalDescriptorSet :: proc(Device : device) -> descriptor_set
@@ -680,6 +690,14 @@ CreateGlobalDescriptorSet :: proc(Device : device) -> descriptor_set
 		{
 			type = .STORAGE_BUFFER,
 			descriptorCount = BUFFER_COUNT
+		},
+		{
+			type = .SAMPLED_IMAGE,
+			descriptorCount = SAMPLED_IMAGE_COUNT
+		},
+		{
+			type = .SAMPLER,
+			descriptorCount = SAMPLER_COUNT
 		},
 	}
 
@@ -701,9 +719,23 @@ CreateGlobalDescriptorSet :: proc(Device : device) -> descriptor_set
 			descriptorCount = BUFFER_COUNT,
 			stageFlags = vk.ShaderStageFlags_ALL_GRAPHICS,
 		},
+		{
+			binding = SAMPLED_IMAGE_BINDING,
+			descriptorType = .SAMPLED_IMAGE,
+			descriptorCount = SAMPLED_IMAGE_COUNT,
+			stageFlags = vk.ShaderStageFlags_ALL_GRAPHICS,
+		},
+		{
+			binding = SAMPLER_BINDING,
+			descriptorType = .SAMPLER,
+			descriptorCount = SAMPLER_COUNT,
+			stageFlags = vk.ShaderStageFlags_ALL_GRAPHICS,
+		},
 	}
 
 	BindingFlags := [?]vk.DescriptorBindingFlags {
+		{.PARTIALLY_BOUND, .UPDATE_AFTER_BIND},
+		{.PARTIALLY_BOUND, .UPDATE_AFTER_BIND},
 		{.PARTIALLY_BOUND, .UPDATE_AFTER_BIND},
 	}
 
@@ -742,7 +774,13 @@ CreateGlobalDescriptorSet :: proc(Device : device) -> descriptor_set
 	return GlobalDescriptorSet
 }
 
-UpdateDescriptorSets_Buffer :: proc(Device : device, Buffer : ^buffer)
+UpdateDescriptorSet :: proc {
+	UpdateDescriptorSet_Buffer,
+	UpdateDescriptorSet_Image,
+	UpdateDescriptorSet_Sampler,
+}
+
+UpdateDescriptorSet_Buffer :: proc(Device : device, Buffer : ^buffer)
 {
 	ResourceID := Device.GlobalDescriptorSet.CurrentBufferID
 	Device.GlobalDescriptorSet.CurrentBufferID += 1
@@ -768,6 +806,58 @@ UpdateDescriptorSets_Buffer :: proc(Device : device, Buffer : ^buffer)
 	Buffer.BindlessID = ResourceID
 }
 
+UpdateDescriptorSet_Image :: proc(Device : device, Image : ^image)
+{
+	ResourceID := Device.GlobalDescriptorSet.CurrentSampledImageID
+	Device.GlobalDescriptorSet.CurrentSampledImageID += 1
+
+	// TODO(matthew): For now we only assume SAMPLED_IMAGEs, but later will need
+	// support for STORAGE_IMAGEs (UAVs, etc), which will require binding to a
+	// different part of the descriptor set.
+	ImageInfo := vk.DescriptorImageInfo {
+		imageView = Image.View,
+		imageLayout = .SHADER_READ_ONLY_OPTIMAL,
+	}
+
+	DescriptorWrite := vk.WriteDescriptorSet {
+		sType = .WRITE_DESCRIPTOR_SET,
+		dstSet = Device.GlobalDescriptorSet.Handle,
+		dstBinding = SAMPLED_IMAGE_BINDING,
+		dstArrayElement = ResourceID,
+		descriptorCount = 1,
+		descriptorType = .SAMPLED_IMAGE,
+		pImageInfo = &ImageInfo,
+	}
+
+	vk.UpdateDescriptorSets(Device.Device, 1, &DescriptorWrite, 0, nil)
+
+	Image.BindlessID = ResourceID
+}
+
+UpdateDescriptorSet_Sampler :: proc(Device : device, Sampler : ^sampler)
+{
+	ResourceID := Device.GlobalDescriptorSet.CurrentSamplerID
+	Device.GlobalDescriptorSet.CurrentSamplerID += 1
+
+	ImageInfo := vk.DescriptorImageInfo {
+		sampler = Sampler.Handle,
+	}
+
+	DescriptorWrite := vk.WriteDescriptorSet {
+		sType = .WRITE_DESCRIPTOR_SET,
+		dstSet = Device.GlobalDescriptorSet.Handle,
+		dstBinding = SAMPLER_BINDING,
+		dstArrayElement = ResourceID,
+		descriptorCount = 1,
+		descriptorType = .SAMPLER,
+		pImageInfo = &ImageInfo,
+	}
+
+	vk.UpdateDescriptorSets(Device.Device, 1, &DescriptorWrite, 0, nil)
+
+	Sampler.BindlessID = ResourceID
+}
+
 image_desc :: struct
 {
 	Width : u32,
@@ -786,6 +876,8 @@ image :: struct
 	Width : u32,
 	Height : u32,
 	Format : vk.Format,
+
+	BindlessID : u32,
 }
 
 CreateImage :: proc(Device : device, Desc : ^image_desc, InitialData : rawptr = nil) -> image
@@ -878,6 +970,9 @@ CreateImage :: proc(Device : device, Desc : ^image_desc, InitialData : rawptr = 
 		vk.DestroyBuffer(Device.Device, StagingBuffer.Handle, nil)
 	}
 
+	// TODO(matthew): See comment in UpdateDescriptorSet_Image...
+	UpdateDescriptorSet(Device, &Image)
+
 	return Image
 }
 
@@ -953,6 +1048,8 @@ sampler_desc :: struct
 sampler :: struct
 {
 	Handle : vk.Sampler,
+
+	BindlessID : u32,
 }
 
 CreateSampler :: proc(Device : device, Desc : ^sampler_desc) -> sampler
@@ -976,6 +1073,8 @@ CreateSampler :: proc(Device : device, Desc : ^sampler_desc) -> sampler
 		minLod = 0.0,
 		maxLod = 0.0,
 	}
+
+	UpdateDescriptorSet(Device, &Sampler)
 
 	VK_CHECK(vk.CreateSampler(Device.Device, &SamplerCi, nil, &Sampler.Handle))
 
