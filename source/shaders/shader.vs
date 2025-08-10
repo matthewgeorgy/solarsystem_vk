@@ -17,7 +17,7 @@ struct transform
 
 struct push_constants
 {
-	uint FrameIndex;
+	uint BufferID;
 };
 
 [[vk::push_constant]] push_constants PushConstants;
@@ -28,7 +28,7 @@ main(vs_input Input)
 {
 	ps_input Output;
 
-	transform Transform = TransformBuffers[PushConstants.FrameIndex][0];
+	transform Transform = TransformBuffers[PushConstants.BufferID][0];
 
 	Output.Pos = mul(Transform.World, float4(Input.Pos, 0.5, 1));
 	Output.Pos = mul(Transform.View, Output.Pos);

@@ -431,6 +431,8 @@ buffer :: struct
 
 	Size : vk.DeviceSize,
 	Data : rawptr, // only used for UPLOAD buffers
+
+	BindlessID : u32,
 }
 
 CreateBuffer :: proc(Device : device, Desc : ^buffer_desc, InitialData : rawptr = nil) -> buffer
@@ -467,6 +469,11 @@ CreateBuffer :: proc(Device : device, Desc : ^buffer_desc, InitialData : rawptr 
 		{
 			vk.MapMemory(Device.Device, Buffer.Memory, 0, Buffer.Size, {}, &Buffer.Data)
 		}
+	}
+
+	if .STORAGE_BUFFER in Desc.BindFlags
+	{
+		UpdateDescriptorSets_Buffer(Device, &Buffer)
 	}
 
 	return Buffer
@@ -731,5 +738,31 @@ CreateGlobalDescriptorSet :: proc(Device : device) -> descriptor_set
 	GlobalDescriptorSet.CurrentBufferID = 1
 
 	return GlobalDescriptorSet
+}
+
+UpdateDescriptorSets_Buffer :: proc(Device : device, Buffer : ^buffer)
+{
+	ResourceID := Device.GlobalDescriptorSet.CurrentBufferID
+	Device.GlobalDescriptorSet.CurrentBufferID += 1
+
+	BufferInfo := vk.DescriptorBufferInfo {
+		buffer = Buffer.Handle,
+		offset = 0,
+		range = Buffer.Size,
+	}
+
+	DescriptorWrite := vk.WriteDescriptorSet {
+		sType = .WRITE_DESCRIPTOR_SET,
+		dstSet = Device.GlobalDescriptorSet.Handle,
+		dstBinding = BUFFER_BINDING,
+		dstArrayElement = ResourceID,
+		descriptorCount = 1,
+		descriptorType = .STORAGE_BUFFER,
+		pBufferInfo = &BufferInfo
+	}
+
+	vk.UpdateDescriptorSets(Device.Device, 1, &DescriptorWrite, 0, nil)
+
+	Buffer.BindlessID = ResourceID
 }
 

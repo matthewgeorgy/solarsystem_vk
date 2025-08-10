@@ -17,7 +17,7 @@ transform :: struct
 
 push_constant :: struct
 {
-	FrameIndex : u32,
+	BufferID : u32,
 }
 
 main :: proc()
@@ -124,26 +124,6 @@ main :: proc()
 	for I in 0..<FRAMEBUFFER_COUNT
 	{
 		TransformBuffers[I] = CreateBuffer(Device, &TransformBufferDesc)
-
-		BufferInfo := vk.DescriptorBufferInfo {
-			buffer = TransformBuffers[I].Handle,
-			offset = 0,
-			range = size_of(transform),
-		}
-
-		DescriptorWrite := vk.WriteDescriptorSet {
-			sType = .WRITE_DESCRIPTOR_SET,
-			dstSet = Device.GlobalDescriptorSet.Handle,
-			dstBinding = 0,
-			dstArrayElement = ResourceID,
-			descriptorCount = 1,
-			descriptorType = .STORAGE_BUFFER,
-			pBufferInfo = &BufferInfo
-		}
-
-		vk.UpdateDescriptorSets(Device.Device, 1, &DescriptorWrite, 0, nil)
-
-		ResourceID += 1
 	}
 
 	///////////////////////////////////////////////////////////////////////////
@@ -405,7 +385,7 @@ main :: proc()
 		}
 
 		PushConstant := push_constant {
-			FrameIndex = FrameIndex,
+			BufferID = TransformBuffers[FrameIndex].BindlessID,
 		}
 
 		Offsets := [1]vk.DeviceSize{}
