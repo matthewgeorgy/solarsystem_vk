@@ -52,8 +52,8 @@ main :: proc()
 	///////////////////////////////////////////////////////////////////////////
 	// Shaders
 
-	VsModule := CreateShader(Device.Device, "build/vert.spv")
-	FsModule := CreateShader(Device.Device, "build/frag.spv")
+	VsModule := CreateShader(Device.Device, "build/shader_vs.cso")
+	FsModule := CreateShader(Device.Device, "build/shader_ps.cso")
 
 	///////////////////////////////////////////////////////////////////////////
 	// Vertex buffers

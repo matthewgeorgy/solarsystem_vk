@@ -6,6 +6,9 @@ if not exist build\ (
 
 odin build source\ -out:build\main.exe -debug
 
-glslc -fshader-stage=vert source\shaders\vert.glsl -o build\vert.spv
-glslc -fshader-stage=frag source\shaders\frag.glsl -o build\frag.spv
+REM glslc -fshader-stage=vert source\shaders\vert.glsl -o build\vert.spv
+REM glslc -fshader-stage=frag source\shaders\frag.glsl -o build\frag.spv
+
+dxc -Zi -spirv -T vs_6_0 -E main source\shaders\shader.vs -Fo build\shader_vs.cso
+dxc -Zi -spirv -T ps_6_0 -E main source\shaders\shader.ps -Fo build\shader_ps.cso
 
