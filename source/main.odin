@@ -16,6 +16,19 @@ transform :: struct
 	World, View, Proj : m4,
 }
 
+camera :: struct
+{
+	Pos, Front, Up : v3,
+	Speed : f32,
+}
+
+gCamera := camera {
+	Pos = v3{2, 0, 2},
+	Front = v3{0, 0, -1},
+	Up = v3{0, 1, 0},
+	Speed = 0.001,
+}
+
 push_constant :: struct
 {
 	VertexBufferID : u32,
@@ -201,7 +214,7 @@ main :: proc()
 
 		// Uniform buffers
 		Transform.World = Mat4Rotate(Time, v3{0, 0, 1})
-		Transform.View = Mat4LookAtRH(v3{2, 2, 2}, v3{0, 0, 0}, v3{0, 1, 0})
+		Transform.View = Mat4LookAtRH(gCamera.Pos, gCamera.Pos + gCamera.Front, gCamera.Up)
 		Transform.Proj = Mat4PerspectiveRH(45, f32(SCR_WIDTH) / f32(SCR_HEIGHT), 0.1, 1000.0)
 		libc.memcpy(TransformBuffers[FrameIndex].Data, &Transform, size_of(Transform))
 
@@ -330,6 +343,25 @@ ProcessInput :: proc(Window : glfw.WindowHandle)
 	if glfw.GetKey(Window, glfw.KEY_ESCAPE) != 0
 	{
 		glfw.SetWindowShouldClose(Window, glfw.TRUE)
+	}
+
+	if glfw.GetKey(Window, glfw.KEY_W) != 0
+	{
+		gCamera.Pos += gCamera.Speed * gCamera.Front
+	}
+	if glfw.GetKey(Window, glfw.KEY_S) != 0
+	{
+		gCamera.Pos -= gCamera.Speed * gCamera.Front
+	}
+	if glfw.GetKey(Window, glfw.KEY_A) != 0
+	{
+		Dir := Normalize(Cross(gCamera.Front, gCamera.Up))
+		gCamera.Pos -= gCamera.Speed * Dir
+	}
+	if glfw.GetKey(Window, glfw.KEY_D) != 0
+	{
+		Dir := Normalize(Cross(gCamera.Front, gCamera.Up))
+		gCamera.Pos += gCamera.Speed * Dir
 	}
 }
 
