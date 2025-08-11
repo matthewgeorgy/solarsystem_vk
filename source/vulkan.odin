@@ -1083,3 +1083,148 @@ CreateSampler :: proc(Device : device, Desc : ^sampler_desc) -> sampler
 	return Sampler
 }
 
+pipeline_desc :: struct
+{
+	VS : vk.ShaderModule,
+	FS : vk.ShaderModule,
+	ColorFormat : vk.Format,
+	DepthFormat : vk.Format,
+}
+
+pipeline :: struct
+{
+	Handle : vk.Pipeline,
+	Layout : vk.PipelineLayout,
+	PushConstantRange : vk.PushConstantRange,
+}
+
+CreatePipeline :: proc(Device : device, Desc : ^pipeline_desc) -> pipeline
+{
+	Pipeline : pipeline
+
+	///////////////////////////////////////////////////////////////////////////
+	// Pipeline layout
+
+	DescriptorSetLayouts := [?]vk.DescriptorSetLayout {
+		Device.GlobalDescriptorSet.Layout,
+	}
+
+	PushConstantRange := vk.PushConstantRange {
+		offset = 0,
+		size = 128,	
+		stageFlags = vk.ShaderStageFlags_ALL_GRAPHICS
+	}
+
+	PipelineLayoutCi := vk.PipelineLayoutCreateInfo {
+		sType = .PIPELINE_LAYOUT_CREATE_INFO,
+		setLayoutCount = len(DescriptorSetLayouts),
+		pSetLayouts = &DescriptorSetLayouts[0],
+		pushConstantRangeCount = 1,
+		pPushConstantRanges = &PushConstantRange,
+	}
+
+	VK_CHECK(vk.CreatePipelineLayout(Device.Device, &PipelineLayoutCi, nil, &Pipeline.Layout))
+
+	Pipeline.PushConstantRange = PushConstantRange
+
+	///////////////////////////////////////////////////////////////////////////
+	// Pipeline
+
+	ShaderStages := [?]vk.PipelineShaderStageCreateInfo {
+		{
+			sType = .PIPELINE_SHADER_STAGE_CREATE_INFO,
+			stage = {.VERTEX},
+			module = Desc.VS,
+			pName = "main",
+		},
+		{
+			sType = .PIPELINE_SHADER_STAGE_CREATE_INFO,
+			stage = {.FRAGMENT},
+			module = Desc.FS,
+			pName = "main",
+		}
+	}
+
+	InputAssembly := vk.PipelineInputAssemblyStateCreateInfo {
+		sType = .PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
+		topology = .TRIANGLE_LIST,
+	}
+
+	VertexInput := vk.PipelineVertexInputStateCreateInfo {
+		sType = .PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
+	}
+
+	ViewportState := vk.PipelineViewportStateCreateInfo {
+		sType = .PIPELINE_VIEWPORT_STATE_CREATE_INFO,
+		viewportCount = 1,
+		scissorCount = 1,
+	}
+
+	RasterizationState := vk.PipelineRasterizationStateCreateInfo {
+		sType = .PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
+		lineWidth = 1,
+	}
+
+	MultisampleState := vk.PipelineMultisampleStateCreateInfo {
+		sType = .PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
+		rasterizationSamples = {._1},
+		minSampleShading = 1,
+	}
+
+	DepthStencilState := vk.PipelineDepthStencilStateCreateInfo {
+		sType = .PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
+		depthTestEnable = true,
+		depthWriteEnable = true,
+		depthCompareOp = .LESS,
+		depthBoundsTestEnable = false,
+		minDepthBounds = 0.0,
+		maxDepthBounds = 1.0,
+	}
+
+	ColorAttachmentState := vk.PipelineColorBlendAttachmentState {
+		colorWriteMask = {.R, .G, .B, .A},
+	}
+
+	ColorBlendState := vk.PipelineColorBlendStateCreateInfo {
+		sType = .PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
+		attachmentCount = 1,
+		pAttachments = &ColorAttachmentState,
+	}
+
+	DynamicStates := []vk.DynamicState{.VIEWPORT, .SCISSOR}
+	DynamicState := vk.PipelineDynamicStateCreateInfo {
+		sType = .PIPELINE_DYNAMIC_STATE_CREATE_INFO,
+		dynamicStateCount = cast(u32)len(DynamicStates),
+		pDynamicStates = &DynamicStates[0],
+	}
+
+	PipelineRenderingCi := vk.PipelineRenderingCreateInfo {
+		sType = .PIPELINE_RENDERING_CREATE_INFO,
+		colorAttachmentCount = 1,
+		pColorAttachmentFormats = &Desc.ColorFormat,
+		depthAttachmentFormat = Desc.DepthFormat,
+	}
+
+	PipelineCi := vk.GraphicsPipelineCreateInfo {
+		sType = .GRAPHICS_PIPELINE_CREATE_INFO,
+		pNext = &PipelineRenderingCi,
+		stageCount = len(ShaderStages),
+		pStages = &ShaderStages[0],
+		pVertexInputState = &VertexInput,
+		pInputAssemblyState = &InputAssembly,
+		pViewportState = &ViewportState,
+		pRasterizationState = &RasterizationState,
+		pMultisampleState = &MultisampleState,
+		pDepthStencilState = &DepthStencilState,
+		pColorBlendState = &ColorBlendState,
+		pDynamicState = &DynamicState,
+		layout = Pipeline.Layout,
+		basePipelineHandle = 0,
+		basePipelineIndex = -1,
+	}
+
+	VK_CHECK(vk.CreateGraphicsPipelines(Device.Device, 0, 1, &PipelineCi, nil, &Pipeline.Handle))
+
+	return Pipeline
+}
+

@@ -129,129 +129,16 @@ main :: proc()
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	// Pipeline layout
-
-	DescriptorSetLayouts := [?]vk.DescriptorSetLayout {
-		Device.GlobalDescriptorSet.Layout,
-	}
-
-	PushConstantRange := vk.PushConstantRange {
-		offset = 0,
-		size = 128,	
-		stageFlags = vk.ShaderStageFlags_ALL_GRAPHICS
-	}
-
-	PipelineLayoutCi := vk.PipelineLayoutCreateInfo {
-		sType = .PIPELINE_LAYOUT_CREATE_INFO,
-		setLayoutCount = len(DescriptorSetLayouts),
-		pSetLayouts = &DescriptorSetLayouts[0],
-		pushConstantRangeCount = 1,
-		pPushConstantRanges = &PushConstantRange,
-	}
-
-	PipelineLayout : vk.PipelineLayout
-
-	VK_CHECK(vk.CreatePipelineLayout(Device.Device, &PipelineLayoutCi, nil, &PipelineLayout))
-
-	///////////////////////////////////////////////////////////////////////////
 	// Pipeline
 
-	ShaderStages := [?]vk.PipelineShaderStageCreateInfo {
-		{
-			sType = .PIPELINE_SHADER_STAGE_CREATE_INFO,
-			stage = {.VERTEX},
-			module = VsModule,
-			pName = "main",
-		},
-		{
-			sType = .PIPELINE_SHADER_STAGE_CREATE_INFO,
-			stage = {.FRAGMENT},
-			module = FsModule,
-			pName = "main",
-		}
+	PipelineDesc := pipeline_desc {
+		VS = VsModule,
+		FS = FsModule,
+		ColorFormat = Swapchain.ColorFormat,
+		DepthFormat = Swapchain.DepthFormat,
 	}
 
-	InputAssembly := vk.PipelineInputAssemblyStateCreateInfo {
-		sType = .PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
-		topology = .TRIANGLE_LIST,
-	}
-
-	VertexInput := vk.PipelineVertexInputStateCreateInfo {
-		sType = .PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
-	}
-
-	ViewportState := vk.PipelineViewportStateCreateInfo {
-		sType = .PIPELINE_VIEWPORT_STATE_CREATE_INFO,
-		viewportCount = 1,
-		scissorCount = 1,
-	}
-
-	RasterizationState := vk.PipelineRasterizationStateCreateInfo {
-		sType = .PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
-		lineWidth = 1,
-	}
-
-	MultisampleState := vk.PipelineMultisampleStateCreateInfo {
-		sType = .PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
-		rasterizationSamples = {._1},
-		minSampleShading = 1,
-	}
-
-	DepthStencilState := vk.PipelineDepthStencilStateCreateInfo {
-		sType = .PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
-		depthTestEnable = true,
-		depthWriteEnable = true,
-		depthCompareOp = .LESS,
-		depthBoundsTestEnable = false,
-		minDepthBounds = 0.0,
-		maxDepthBounds = 1.0,
-	}
-
-	ColorAttachmentState := vk.PipelineColorBlendAttachmentState {
-		colorWriteMask = {.R, .G, .B, .A},
-	}
-
-	ColorBlendState := vk.PipelineColorBlendStateCreateInfo {
-		sType = .PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
-		attachmentCount = 1,
-		pAttachments = &ColorAttachmentState,
-	}
-
-	DynamicStates := []vk.DynamicState{.VIEWPORT, .SCISSOR}
-	DynamicState := vk.PipelineDynamicStateCreateInfo {
-		sType = .PIPELINE_DYNAMIC_STATE_CREATE_INFO,
-		dynamicStateCount = cast(u32)len(DynamicStates),
-		pDynamicStates = &DynamicStates[0],
-	}
-
-	PipelineRenderingCi := vk.PipelineRenderingCreateInfo {
-		sType = .PIPELINE_RENDERING_CREATE_INFO,
-		colorAttachmentCount = 1,
-		pColorAttachmentFormats = &Swapchain.ColorFormat,
-		depthAttachmentFormat = Swapchain.DepthFormat,
-	}
-
-	PipelineCi := vk.GraphicsPipelineCreateInfo {
-		sType = .GRAPHICS_PIPELINE_CREATE_INFO,
-		pNext = &PipelineRenderingCi,
-		stageCount = len(ShaderStages),
-		pStages = &ShaderStages[0],
-		pVertexInputState = &VertexInput,
-		pInputAssemblyState = &InputAssembly,
-		pViewportState = &ViewportState,
-		pRasterizationState = &RasterizationState,
-		pMultisampleState = &MultisampleState,
-		pDepthStencilState = &DepthStencilState,
-		pColorBlendState = &ColorBlendState,
-		pDynamicState = &DynamicState,
-		layout = PipelineLayout,
-		basePipelineHandle = 0,
-		basePipelineIndex = -1,
-	}
-
-	Pipeline : vk.Pipeline
-
-	VK_CHECK(vk.CreateGraphicsPipelines(Device.Device, 0, 1, &PipelineCi, nil, &Pipeline))
+	Pipeline := CreatePipeline(Device, &PipelineDesc)
 
 	///////////////////////////////////////////////////////////////////////////
 	// Command buffers
@@ -392,12 +279,12 @@ main :: proc()
 		VK_CHECK(vk.BeginCommandBuffer(CommandBuffer, &CommandBeginInfo))
 			vk.CmdPipelineBarrier(CommandBuffer, {.TOP_OF_PIPE}, {.COLOR_ATTACHMENT_OUTPUT}, {}, 0, nil, 0, nil, 1, &WriteBarrier)
 			vk.CmdBeginRendering(CommandBuffer, &RenderingInfo)
-			vk.CmdBindPipeline(CommandBuffer, .GRAPHICS, Pipeline)
+			vk.CmdBindPipeline(CommandBuffer, .GRAPHICS, Pipeline.Handle)
 			vk.CmdSetViewport(CommandBuffer, 0, 1, &Viewport)
 			vk.CmdSetScissor(CommandBuffer, 0, 1, &Scissor)
 			vk.CmdBindIndexBuffer(CommandBuffer, IndexBuffer.Handle, 0, .UINT32)
-			vk.CmdBindDescriptorSets(CommandBuffer, .GRAPHICS, PipelineLayout, 0, 1, &Device.GlobalDescriptorSet.Handle, 0, nil)
-			vk.CmdPushConstants(CommandBuffer, PipelineLayout, PushConstantRange.stageFlags, 0, size_of(push_constant), &PushConstant)
+			vk.CmdBindDescriptorSets(CommandBuffer, .GRAPHICS, Pipeline.Layout, 0, 1, &Device.GlobalDescriptorSet.Handle, 0, nil)
+			vk.CmdPushConstants(CommandBuffer, Pipeline.Layout, Pipeline.PushConstantRange.stageFlags, 0, size_of(push_constant), &PushConstant)
 			vk.CmdDrawIndexed(CommandBuffer, len(Indices), 1, 0, 0, 0)
 			vk.CmdEndRendering(CommandBuffer)
 			vk.CmdPipelineBarrier(CommandBuffer, {.COLOR_ATTACHMENT_OUTPUT}, {.BOTTOM_OF_PIPE}, {}, 0, nil, 0, nil, 1, &ReadBarrier)
