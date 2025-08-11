@@ -4,9 +4,25 @@ struct ps_input
 	float2 TexCoord : TEXCOORD;
 };
 
+struct push_constants
+{
+	uint VertexBufferID;
+	uint TransformBufferID;
+	uint TextureID;
+	uint SamplerID;
+};
+
+[[vk::push_constant]] push_constants PushConstants;
+
+Texture2D<float4> Textures[] : register(t1, space0);
+SamplerState Samplers[] : register(s2, space0);
+
 float4
 main(ps_input Input) : SV_Target
 {
-	return float4(Input.TexCoord, 0.5, 1);
+	Texture2D<float4> Texture = Textures[PushConstants.TextureID];
+	SamplerState LinearSampler = Samplers[PushConstants.SamplerID];
+
+	return Texture.Sample(LinearSampler, Input.TexCoord);
 }
 

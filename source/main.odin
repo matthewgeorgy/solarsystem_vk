@@ -5,6 +5,7 @@ import glfw 	"vendor:glfw"
 import vk		"vendor:vulkan"
 import win32 	"core:sys/windows"
 import libc		"core:c/libc"
+import stbi 	"vendor:stb/image"
 
 SCR_WIDTH			:: 1024
 SCR_HEIGHT			:: 768
@@ -19,6 +20,8 @@ push_constant :: struct
 {
 	VertexBufferID : u32,
 	TransformBufferID : u32,
+	TextureID : u32,
+	SamplerID : u32,
 }
 
 main :: proc()
@@ -84,6 +87,30 @@ main :: proc()
 
 	VertexBuffer := CreateBuffer(Device, &VertexBufferDesc, &Vertices[0])
 	IndexBuffer := CreateBuffer(Device, &IndexBufferDesc, &Indices[0])
+
+	///////////////////////////////////////////////////////////////////////////
+	// Textures
+
+	TextureWidth, TextureHeight, NumChannels : i32
+
+	TextureData := stbi.load("assets/glass.png", &TextureWidth, &TextureHeight, &NumChannels, 4)
+
+	TextureDesc := image_desc {
+		Width = u32(TextureWidth),
+		Height = u32(TextureHeight),
+		Format = .R8G8B8A8_UNORM,
+		Usage = .DEFAULT,
+		BindFlags = {.SHADER_RESOURCE},
+	}
+
+	Texture := CreateImage(Device, &TextureDesc, TextureData)
+
+	SamplerDesc := sampler_desc{
+		Filter = .LINEAR,
+		AddressMode = .REPEAT,
+	}
+
+	LinearSampler := CreateSampler(Device, &SamplerDesc)
 
 	///////////////////////////////////////////////////////////////////////////
 	// Uniform buffers
@@ -358,6 +385,8 @@ main :: proc()
 		PushConstant := push_constant {
 			VertexBufferID = VertexBuffer.BindlessID,
 			TransformBufferID = TransformBuffers[FrameIndex].BindlessID,
+			TextureID = Texture.BindlessID,
+			SamplerID = LinearSampler.BindlessID,
 		}
 
 		VK_CHECK(vk.BeginCommandBuffer(CommandBuffer, &CommandBeginInfo))

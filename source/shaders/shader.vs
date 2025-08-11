@@ -19,6 +19,8 @@ struct push_constants
 {
 	uint VertexBufferID;
 	uint TransformBufferID;
+	uint TextureID;
+	uint SamplerID;
 };
 
 [[vk::push_constant]] push_constants PushConstants;

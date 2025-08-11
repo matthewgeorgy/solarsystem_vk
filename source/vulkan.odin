@@ -770,6 +770,8 @@ CreateGlobalDescriptorSet :: proc(Device : device) -> descriptor_set
 
 	// ID 0 is reserved as being invalid
 	GlobalDescriptorSet.CurrentBufferID = 1
+	GlobalDescriptorSet.CurrentSampledImageID = 1
+	GlobalDescriptorSet.CurrentSamplerID = 1
 
 	return GlobalDescriptorSet
 }
@@ -1074,9 +1076,9 @@ CreateSampler :: proc(Device : device, Desc : ^sampler_desc) -> sampler
 		maxLod = 0.0,
 	}
 
-	UpdateDescriptorSet(Device, &Sampler)
-
 	VK_CHECK(vk.CreateSampler(Device.Device, &SamplerCi, nil, &Sampler.Handle))
+
+	UpdateDescriptorSet(Device, &Sampler)
 
 	return Sampler
 }
