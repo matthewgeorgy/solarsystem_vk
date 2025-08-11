@@ -20,6 +20,7 @@ camera :: struct
 {
 	Pos, Front, Up : v3,
 	Speed : f32,
+	MouseSens : f64,
 }
 
 gCamera := camera {
@@ -27,6 +28,7 @@ gCamera := camera {
 	Front = v3{0, 0, -1},
 	Up = v3{0, 1, 0},
 	Speed = 0.001,
+	MouseSens = 0.1,
 }
 
 push_constant :: struct
@@ -50,6 +52,8 @@ main :: proc()
 	Window := glfw.CreateWindow(SCR_WIDTH, SCR_HEIGHT, "SolarSystem", nil, nil)
 
 	glfw.SetFramebufferSizeCallback(Window, WindowResizeCallback)
+	glfw.SetCursorPosCallback(Window, MouseCallback)
+	glfw.SetInputMode(Window, glfw.CURSOR, glfw.CURSOR_DISABLED)
 
 	///////////////////////////////////////////////////////////////////////////
 	// Instance
@@ -363,5 +367,49 @@ ProcessInput :: proc(Window : glfw.WindowHandle)
 		Dir := Normalize(Cross(gCamera.Front, gCamera.Up))
 		gCamera.Pos += gCamera.Speed * Dir
 	}
+}
+
+MouseCallback :: proc "c" (Window : glfw.WindowHandle, XPos, YPos : f64)
+{
+	@(static) FirstMouse := true
+	@(static) LastX := f64(SCR_WIDTH) / 2.0
+	@(static) LastY := f64(SCR_HEIGHT) / 2.0
+	@(static) Yaw : f64 = -90.0
+	@(static) Pitch : f64 = 0.0
+
+	if FirstMouse
+	{
+		LastX = XPos
+		LastY = YPos
+		FirstMouse = false
+	}
+
+	XOffset := XPos - LastX
+	YOffset := YPos - LastY
+	LastX = XPos
+	LastY = YPos
+
+	XOffset *= gCamera.MouseSens
+	YOffset *= gCamera.MouseSens
+
+	Yaw += XOffset
+	Pitch += YOffset
+
+	if Pitch > 89.9
+	{
+		Pitch = 89.9
+	}
+	if Pitch < -89.9
+	{
+		Pitch = -89.9
+	}
+
+	Dir : v3
+
+	Dir.x = Cos(DegsToRads(f32(Yaw))) * Cos(DegsToRads(f32(Pitch)))
+	Dir.y = Sin(DegsToRads(f32(Pitch)))
+	Dir.z = Sin(DegsToRads(f32(Yaw))) * Cos(DegsToRads(f32(Pitch)))
+
+	gCamera.Front = Normalize(Dir)
 }
 
