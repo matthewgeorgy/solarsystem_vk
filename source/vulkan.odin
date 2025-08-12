@@ -92,6 +92,7 @@ device :: struct
 	PresentQueue : vk.Queue,
 
 	CommandPool : vk.CommandPool,
+	CommandBuffers : [FRAMEBUFFER_COUNT]vk.CommandBuffer,
 
 	GlobalDescriptorSet : ^descriptor_set,
 }
@@ -234,6 +235,21 @@ CreateDevice :: proc(Instance : instance) -> device
 
 	VK_CHECK(vk.CreateCommandPool(Device.Device, &CommandPoolCi, nil, &Device.CommandPool))
 
+	///////////////////////////////////////////////////////////////////////////
+	// Command buffers
+
+	CommandBufferAi := vk.CommandBufferAllocateInfo {
+		sType = .COMMAND_BUFFER_ALLOCATE_INFO,
+		commandPool = Device.CommandPool,
+		level = .PRIMARY,
+		commandBufferCount = FRAMEBUFFER_COUNT,
+	}
+
+	VK_CHECK(vk.AllocateCommandBuffers(Device.Device, &CommandBufferAi, &Device.CommandBuffers[0]))
+
+	///////////////////////////////////////////////////////////////////////////
+	// Global descriptor set
+
 	Device.GlobalDescriptorSet = new(descriptor_set)
 	Device.GlobalDescriptorSet^ = CreateGlobalDescriptorSet(Device)
 
@@ -252,6 +268,12 @@ swapchain :: struct
 	DepthImage : vk.Image,
 	DepthImageView : vk.ImageView,
 	DepthImageMemory : vk.DeviceMemory,
+
+	AcquireSemaphores : [FRAMEBUFFER_COUNT]vk.Semaphore,
+	ReleaseSemaphores : [FRAMEBUFFER_COUNT]vk.Semaphore,
+	Fences : [FRAMEBUFFER_COUNT]vk.Fence,
+	ImageIndex : u32,
+	FrameIndex : u32,
 }
 
 CreateSwapchain :: proc(Device : device, Instance : instance) -> swapchain
@@ -399,6 +421,25 @@ CreateSwapchain :: proc(Device : device, Instance : instance) -> swapchain
 		vk.CmdPipelineBarrier(CommandBuffer, {}, {}, {}, 0, {}, 0, nil, 1, &Barrier)
 
 		SubmitCommandList(Device, CommandBuffer)
+	}
+
+	///////////////////////////////////////////////////////////////////////////
+	// Sync objects
+
+	SemaphoreCi := vk.SemaphoreCreateInfo {
+		sType = .SEMAPHORE_CREATE_INFO,
+	}
+
+	FenceCi := vk.FenceCreateInfo {
+		sType = .FENCE_CREATE_INFO,
+		flags = {.SIGNALED},
+	}
+
+	for I in 0..<FRAMEBUFFER_COUNT
+	{
+		VK_CHECK(vk.CreateSemaphore(Device.Device, &SemaphoreCi, nil, &Swapchain.AcquireSemaphores[I]))
+		VK_CHECK(vk.CreateSemaphore(Device.Device, &SemaphoreCi, nil, &Swapchain.ReleaseSemaphores[I]))
+		VK_CHECK(vk.CreateFence(Device.Device, &FenceCi, nil, &Swapchain.Fences[I]))
 	}
 
 	return Swapchain
@@ -1226,5 +1267,61 @@ CreatePipeline :: proc(Device : device, Desc : ^pipeline_desc) -> pipeline
 	VK_CHECK(vk.CreateGraphicsPipelines(Device.Device, 0, 1, &PipelineCi, nil, &Pipeline.Handle))
 
 	return Pipeline
+}
+
+BeginFrame :: proc(Device : device, Swapchain : ^swapchain) -> (vk.CommandBuffer, u32, u32)
+{
+	FrameIndex := Swapchain.FrameIndex
+	CommandBuffer := Device.CommandBuffers[FrameIndex]
+
+	AcquireSemaphore := Swapchain.AcquireSemaphores[FrameIndex]
+	ReleaseSemaphore := Swapchain.ReleaseSemaphores[FrameIndex]
+	Fence := Swapchain.Fences[FrameIndex]
+
+	vk.WaitForFences(Device.Device, 1, &Fence, true, max(u64))
+	vk.ResetFences(Device.Device, 1, &Fence)
+
+	vk.AcquireNextImageKHR(Device.Device, Swapchain.Swapchain, max(u64), AcquireSemaphore, {}, &Swapchain.ImageIndex)
+	vk.ResetCommandBuffer(CommandBuffer, {})
+
+	return CommandBuffer, Swapchain.ImageIndex, FrameIndex
+}
+
+PresentFrame :: proc(Device : device, Swapchain : swapchain, CommandBuffer : vk.CommandBuffer)
+{
+	CommandBuffer := CommandBuffer
+	Swapchain := Swapchain
+	FrameIndex := Swapchain.FrameIndex
+	AcquireSemaphore := Swapchain.AcquireSemaphores[FrameIndex]
+	ReleaseSemaphore := Swapchain.ReleaseSemaphores[FrameIndex]
+	Fence := Swapchain.Fences[FrameIndex]
+
+	WaitStage := vk.PipelineStageFlags{.COLOR_ATTACHMENT_OUTPUT}
+
+	SubmitInfo := vk.SubmitInfo {
+		sType = .SUBMIT_INFO,
+		waitSemaphoreCount = 1,
+		pWaitSemaphores = &AcquireSemaphore,
+		pWaitDstStageMask = &WaitStage,
+		signalSemaphoreCount = 1,
+		pSignalSemaphores = &ReleaseSemaphore,
+		commandBufferCount = 1,
+		pCommandBuffers = &CommandBuffer,
+	}
+
+	VK_CHECK(vk.QueueSubmit(Device.GraphicsQueue, 1, &SubmitInfo, Fence))
+
+	PresentInfo := vk.PresentInfoKHR{
+		sType = .PRESENT_INFO_KHR,
+		swapchainCount = 1,
+		pSwapchains = &Swapchain.Swapchain,
+		pImageIndices = &Swapchain.ImageIndex,
+		waitSemaphoreCount = 1,
+		pWaitSemaphores = &ReleaseSemaphore,
+	}
+
+	vk.QueuePresentKHR(Device.PresentQueue, &PresentInfo)
+
+	Swapchain.FrameIndex = (Swapchain.FrameIndex + 1) % FRAMEBUFFER_COUNT
 }
 

@@ -158,46 +158,8 @@ main :: proc()
 	Pipeline := CreatePipeline(Device, &PipelineDesc)
 
 	///////////////////////////////////////////////////////////////////////////
-	// Command buffers
-
-	CommandBuffers : [FRAMEBUFFER_COUNT]vk.CommandBuffer
-
-	CommandBufferAi := vk.CommandBufferAllocateInfo {
-		sType = .COMMAND_BUFFER_ALLOCATE_INFO,
-		commandPool = Device.CommandPool,
-		level = .PRIMARY,
-		commandBufferCount = FRAMEBUFFER_COUNT,
-	}
-
-	VK_CHECK(vk.AllocateCommandBuffers(Device.Device, &CommandBufferAi, &CommandBuffers[0]))
-
-	///////////////////////////////////////////////////////////////////////////
-	// Sync objects
-
-	AcquireSemaphores, ReleaseSemaphores : [FRAMEBUFFER_COUNT]vk.Semaphore
-	Fences : [FRAMEBUFFER_COUNT]vk.Fence
-
-	SemaphoreCi := vk.SemaphoreCreateInfo {
-		sType = .SEMAPHORE_CREATE_INFO,
-	}
-
-	FenceCi := vk.FenceCreateInfo {
-		sType = .FENCE_CREATE_INFO,
-		flags = {.SIGNALED},
-	}
-
-	for I in 0..<FRAMEBUFFER_COUNT
-	{
-		VK_CHECK(vk.CreateSemaphore(Device.Device, &SemaphoreCi, nil, &AcquireSemaphores[I]))
-		VK_CHECK(vk.CreateSemaphore(Device.Device, &SemaphoreCi, nil, &ReleaseSemaphores[I]))
-		VK_CHECK(vk.CreateFence(Device.Device, &FenceCi, nil, &Fences[I]))
-	}
-
-	///////////////////////////////////////////////////////////////////////////
 	// Main loop
 
-	ImageIndex : u32
-	FrameIndex : u32
 	Time : f32
 
 	for !glfw.WindowShouldClose(Window)
@@ -205,16 +167,7 @@ main :: proc()
 		glfw.PollEvents()
 		ProcessInput(Window)
 
-		CommandBuffer := CommandBuffers[FrameIndex]
-		AcquireSemaphore := AcquireSemaphores[FrameIndex]
-		ReleaseSemaphore := ReleaseSemaphores[FrameIndex]
-		Fence := Fences[FrameIndex]
-
-		vk.WaitForFences(Device.Device, 1, &Fence, true, max(u64))
-		vk.ResetFences(Device.Device, 1, &Fence)
-
-		vk.AcquireNextImageKHR(Device.Device, Swapchain.Swapchain, max(u64), AcquireSemaphore, {}, &ImageIndex)
-		vk.ResetCommandBuffer(CommandBuffer, {})
+		CommandBuffer, ImageIndex, FrameIndex := BeginFrame(Device, &Swapchain)
 
 		// Uniform buffers
 		Transform.World = Mat4Rotate(Time, v3{0, 0, 1})
@@ -307,33 +260,8 @@ main :: proc()
 			vk.CmdPipelineBarrier(CommandBuffer, {.COLOR_ATTACHMENT_OUTPUT}, {.BOTTOM_OF_PIPE}, {}, 0, nil, 0, nil, 1, &ReadBarrier)
 		VK_CHECK(vk.EndCommandBuffer(CommandBuffer))
 
-		WaitStage := vk.PipelineStageFlags{.COLOR_ATTACHMENT_OUTPUT}
+		PresentFrame(Device, Swapchain, CommandBuffer)
 
-		SubmitInfo := vk.SubmitInfo {
-			sType = .SUBMIT_INFO,
-			waitSemaphoreCount = 1,
-			pWaitSemaphores = &AcquireSemaphore,
-			pWaitDstStageMask = &WaitStage,
-			signalSemaphoreCount = 1,
-			pSignalSemaphores = &ReleaseSemaphore,
-			commandBufferCount = 1,
-			pCommandBuffers = &CommandBuffer,
-		}
-
-		VK_CHECK(vk.QueueSubmit(Device.GraphicsQueue, 1, &SubmitInfo, Fence))
-
-		PresentInfo := vk.PresentInfoKHR{
-			sType = .PRESENT_INFO_KHR,
-			swapchainCount = 1,
-			pSwapchains = &Swapchain.Swapchain,
-			pImageIndices = &ImageIndex,
-			waitSemaphoreCount = 1,
-			pWaitSemaphores = &ReleaseSemaphore,
-		}
-
-		vk.QueuePresentKHR(Device.PresentQueue, &PresentInfo)
-
-		FrameIndex = (FrameIndex + 1) % FRAMEBUFFER_COUNT
 		Time += 0.1
 	}
 }
