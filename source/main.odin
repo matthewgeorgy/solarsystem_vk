@@ -60,6 +60,8 @@ gCamera := camera {
 	MouseSens = 0.1,
 }
 
+gImGuiControl := false
+
 push_constant :: struct
 {
 	VertexBufferID : u32,
@@ -81,8 +83,8 @@ main :: proc()
 	Window := glfw.CreateWindow(SCR_WIDTH, SCR_HEIGHT, "SolarSystem", nil, nil)
 
 	glfw.SetFramebufferSizeCallback(Window, WindowResizeCallback)
-	// glfw.SetCursorPosCallback(Window, MouseCallback)
-	// glfw.SetInputMode(Window, glfw.CURSOR, glfw.CURSOR_DISABLED)
+	glfw.SetCursorPosCallback(Window, MouseCallback)
+	glfw.SetInputMode(Window, glfw.CURSOR, glfw.CURSOR_DISABLED)
 
 	///////////////////////////////////////////////////////////////////////////
 	// Instance
@@ -345,6 +347,17 @@ ProcessInput :: proc(Window : glfw.WindowHandle)
 		glfw.SetWindowShouldClose(Window, glfw.TRUE)
 	}
 
+	if glfw.GetKey(Window, glfw.KEY_Q) != 0
+	{
+		glfw.SetInputMode(Window, glfw.CURSOR, glfw.CURSOR_NORMAL)
+		gImGuiControl = true
+	}
+	if glfw.GetKey(Window, glfw.KEY_E) != 0
+	{
+		glfw.SetInputMode(Window, glfw.CURSOR, glfw.CURSOR_DISABLED)
+		gImGuiControl = false
+	}
+
 	if glfw.GetKey(Window, glfw.KEY_W) != 0
 	{
 		gCamera.Pos += gCamera.Speed * gCamera.Front
@@ -373,39 +386,46 @@ MouseCallback :: proc "c" (Window : glfw.WindowHandle, XPos, YPos : f64)
 	@(static) Yaw : f64 = -90.0
 	@(static) Pitch : f64 = 0.0
 
-	if FirstMouse
+	if !gImGuiControl
 	{
+		if FirstMouse
+		{
+			LastX = XPos
+			LastY = YPos
+			FirstMouse = false
+		}
+
+		XOffset := XPos - LastX
+		YOffset := YPos - LastY
 		LastX = XPos
 		LastY = YPos
-		FirstMouse = false
+
+		XOffset *= gCamera.MouseSens
+		YOffset *= gCamera.MouseSens
+
+		Yaw += XOffset
+		Pitch += YOffset
+
+		if Pitch > 89.9
+		{
+			Pitch = 89.9
+		}
+		if Pitch < -89.9
+		{
+			Pitch = -89.9
+		}
+
+		Dir : v3
+
+		Dir.x = Cos(DegsToRads(f32(Yaw))) * Cos(DegsToRads(f32(Pitch)))
+		Dir.y = Sin(DegsToRads(f32(Pitch)))
+		Dir.z = Sin(DegsToRads(f32(Yaw))) * Cos(DegsToRads(f32(Pitch)))
+
+		gCamera.Front = Normalize(Dir)
 	}
-
-	XOffset := XPos - LastX
-	YOffset := YPos - LastY
-	LastX = XPos
-	LastY = YPos
-
-	XOffset *= gCamera.MouseSens
-	YOffset *= gCamera.MouseSens
-
-	Yaw += XOffset
-	Pitch += YOffset
-
-	if Pitch > 89.9
+	else
 	{
-		Pitch = 89.9
+		FirstMouse = true
 	}
-	if Pitch < -89.9
-	{
-		Pitch = -89.9
-	}
-
-	Dir : v3
-
-	Dir.x = Cos(DegsToRads(f32(Yaw))) * Cos(DegsToRads(f32(Pitch)))
-	Dir.y = Sin(DegsToRads(f32(Pitch)))
-	Dir.z = Sin(DegsToRads(f32(Yaw))) * Cos(DegsToRads(f32(Pitch)))
-
-	gCamera.Front = Normalize(Dir)
 }
 
