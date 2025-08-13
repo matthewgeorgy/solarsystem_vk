@@ -7,6 +7,32 @@ import win32 	"core:sys/windows"
 import libc		"core:c/libc"
 import stbi 	"vendor:stb/image"
 
+imgui_init_data :: struct
+{
+	Window : glfw.WindowHandle,
+	Instance : vk.Instance,
+	PhysicalDevice : vk.PhysicalDevice,
+	Device : vk.Device,
+	Queue : vk.Queue,
+	QueueFamily : u32,
+	MinImageCount : u32,
+	ImageCount : u32,
+	ColorFormat : vk.Format,
+	DepthFormat : vk.Format,
+}
+
+foreign import imgui "imgui_bindings.lib"
+foreign imgui {
+	@(link_name="Init")
+	ImGui_Init 		:: proc "c" (InitData : ^imgui_init_data) ---
+
+	@(link_name="NewFrame")
+	ImGui_NewFrame	:: proc "c" () ---
+
+	@(link_name="Render")
+	ImGui_Render 		:: proc "c" (CommandBuffer : vk.CommandBuffer) ---
+}
+
 SCR_WIDTH			:: 1024
 SCR_HEIGHT			:: 768
 FRAMEBUFFER_COUNT 	:: 2
@@ -75,6 +101,19 @@ main :: proc()
 
 	VsModule := CreateShader(Device.Device, "build/shader_vs.cso")
 	FsModule := CreateShader(Device.Device, "build/shader_ps.cso")
+
+	fmt.println(vk.GetDeviceProcAddr)
+
+	vkCmdBeginRendering := vk.GetDeviceProcAddr(Device.Device, "vkCmdBeginRendering")
+	vkCmdEndRendering := vk.GetDeviceProcAddr(Device.Device, "vkCmdEndRendering")
+	vkGetPhysicalDeviceProperties := vk.GetDeviceProcAddr(Device.Device, "vkGetPhysicalDeviceProperties")
+
+	fmt.println("Loaded vkCmdBeginRendering", vkCmdBeginRendering)
+	fmt.println("Loaded vkCmdEndRendering", vkCmdEndRendering)
+	fmt.println("Loaded vkGetPhysicalDeviceProperties", vkGetPhysicalDeviceProperties)
+	fmt.println("Built-in vkCmdBeginRendering", cast(rawptr)vk.CmdBeginRendering)
+	fmt.println("Built-in vkCmdEndRendering", cast(rawptr)vk.CmdEndRendering)
+	fmt.println("Built-in vkGetPhysicalDeviceProperties", cast(rawptr)vk.GetPhysicalDeviceProperties)
 
 	///////////////////////////////////////////////////////////////////////////
 	// Vertex buffers
@@ -156,6 +195,24 @@ main :: proc()
 	}
 
 	Pipeline := CreatePipeline(Device, &PipelineDesc)
+
+	///////////////////////////////////////////////////////////////////////////
+	// ImGui
+
+	InitData := imgui_init_data {
+		Window = Window,
+		Instance = Instance.Instance,
+		PhysicalDevice = Device.PhysicalDevice,
+		Device = Device.Device,
+		Queue = Device.GraphicsQueue,
+		QueueFamily = Device.GraphicsFamily,
+		MinImageCount = 2,
+		ImageCount = FRAMEBUFFER_COUNT,
+		ColorFormat = Swapchain.ColorFormat,
+		DepthFormat = Swapchain.DepthFormat,
+	}
+
+	ImGui_Init(&InitData)
 
 	///////////////////////////////////////////////////////////////////////////
 	// Main loop

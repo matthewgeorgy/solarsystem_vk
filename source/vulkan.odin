@@ -150,7 +150,7 @@ CreateDevice :: proc(Instance : instance) -> device
 	///////////////////////////////////////////////////////////////////////////
 	// Logical device
 
-	DeviceExtensions := [?]cstring { "VK_KHR_swapchain", }
+	DeviceExtensions := [?]cstring { "VK_KHR_swapchain", "VK_KHR_dynamic_rendering" }
 	QueueCis : [dynamic]vk.DeviceQueueCreateInfo
 	QueuePriority : f32 = 1
 	DeviceFeatures : vk.PhysicalDeviceFeatures
