@@ -4,6 +4,7 @@
 #define VOLK_IMPLEMENTATION
 #include "volk.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 
 IMGUI_BINDING_API
@@ -67,5 +68,52 @@ void
 ShowDemoWindow()
 {
 	ImGui::ShowDemoWindow();
+}
+
+IMGUI_BINDING_API
+void
+Begin(char *Text)
+{
+	ImGui::Begin(Text);
+}
+
+IMGUI_BINDING_API
+void
+End()
+{
+	ImGui::End();
+}
+
+IMGUI_BINDING_API
+void
+Checkbox(char *Text,
+		 bool *Data)
+{
+	ImGui::Checkbox(Text, Data);
+}
+
+IMGUI_BINDING_API
+void
+Text(char *Text)
+{
+	ImGui::Text(Text);
+}
+
+IMGUI_BINDING_API
+void
+DragFloat(char *Label,
+		  float *Value,
+		  float Speed,
+		  float Min,
+		  float Max)
+{
+	ImGui::DragFloat(Label, Value, Speed, Min, Max);
+}
+
+IMGUI_BINDING_API
+bool
+Button(char *Text)
+{
+	return ImGui::Button(Text);
 }
 

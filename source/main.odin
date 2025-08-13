@@ -34,6 +34,24 @@ foreign imgui {
 
 	@(link_name="ShowDemoWindow")
 	ImGui_ShowDemoWindow :: proc "c" () ---
+
+	@(link_name="Begin")
+	ImGui_Begin :: proc "c" (Text : cstring) ---
+
+	@(link_name="End")
+	ImGui_End :: proc "c" () ---
+
+	@(link_name="Checkbox")
+	ImGui_Checkbox :: proc "c" (Text : cstring, Data : ^bool) ---
+
+	@(link_name="Text")
+	ImGui_Text :: proc "c" (Text : cstring) ---
+
+	@(link_name="DragFloat")
+	ImGui_DragFloat :: proc "c" (Label : cstring, Value : ^f32, Speed, Min, Max : f32) ---
+
+	@(link_name="Button")
+	ImGui_Button :: proc "c" (Text : cstring) -> bool ---
 }
 
 SCR_WIDTH			:: 1024
@@ -223,6 +241,8 @@ main :: proc()
 	// Main loop
 
 	Time : f32
+	SomeFloat : f32
+	SomeBool : bool
 
 	for !glfw.WindowShouldClose(Window)
 	{
@@ -233,7 +253,15 @@ main :: proc()
 
 		ImGui_NewFrame()
 
-		ImGui_ShowDemoWindow()
+		ImGui_Begin("Hello")
+			ImGui_Text("blah")
+			ImGui_DragFloat("SomeFloat", &SomeFloat, 0.01, 0, 10)
+			ImGui_Checkbox("SomeBool", &SomeBool)
+			if ImGui_Button("Button")
+			{
+				fmt.println("Pressed")
+			}
+		ImGui_End()
 
 		// Uniform buffers
 		Transform.World = Mat4Rotate(Time, v3{0, 0, 1})
