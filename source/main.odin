@@ -169,6 +169,14 @@ main :: proc()
 	ImGui_Init(&InitData)
 
 	///////////////////////////////////////////////////////////////////////////
+	// Planets
+
+	Planets : [2]planet
+
+	Planets[0] = CreatePlanet(Device, VertexBuffer, IndexBuffer, "assets/earth.jpg", 0, 5)
+	Planets[1] = CreatePlanet(Device, VertexBuffer, IndexBuffer, "assets/mars.jpg", 3, 3)
+
+	///////////////////////////////////////////////////////////////////////////
 	// Main loop
 
 	Time : f32
@@ -277,10 +285,14 @@ main :: proc()
 			vk.CmdBindPipeline(CommandBuffer, .GRAPHICS, Pipeline.Handle)
 			vk.CmdSetViewport(CommandBuffer, 0, 1, &Viewport)
 			vk.CmdSetScissor(CommandBuffer, 0, 1, &Scissor)
-			vk.CmdBindIndexBuffer(CommandBuffer, IndexBuffer.Handle, 0, .UINT32)
 			vk.CmdBindDescriptorSets(CommandBuffer, .GRAPHICS, Pipeline.Layout, 0, 1, &Device.GlobalDescriptorSet.Handle, 0, nil)
-			vk.CmdPushConstants(CommandBuffer, Pipeline.Layout, Pipeline.PushConstantRange.stageFlags, 0, size_of(push_constant), &PushConstant)
-			vk.CmdDrawIndexed(CommandBuffer, cast(u32)len(Indices), 1, 0, 0, 0)
+
+			// vk.CmdBindIndexBuffer(CommandBuffer, IndexBuffer.Handle, 0, .UINT32)
+			// vk.CmdPushConstants(CommandBuffer, Pipeline.Layout, Pipeline.PushConstantRange.stageFlags, 0, size_of(push_constant), &PushConstant)
+			// vk.CmdDrawIndexed(CommandBuffer, cast(u32)len(Indices), 1, 0, 0, 0)
+
+			UpdatePlanets(Planets[:], FrameIndex)
+			RenderPlanets(CommandBuffer, FrameIndex, Planets[:], Pipeline)
 
 			ImGui_Render(CommandBuffer)
 
