@@ -1,4 +1,5 @@
 #include "imgui_binding.h"
+#include "imgui.h"
 
 #define VOLK_IMPLEMENTATION
 #include "volk.h"
@@ -59,5 +60,12 @@ Render(VkCommandBuffer CommandBuffer)
 {
 	ImGui::Render();
 	ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), CommandBuffer);
+}
+
+IMGUI_BINDING_API
+void
+ShowDemoWindow()
+{
+	ImGui::ShowDemoWindow();
 }
 

@@ -31,6 +31,9 @@ foreign imgui {
 
 	@(link_name="Render")
 	ImGui_Render 		:: proc "c" (CommandBuffer : vk.CommandBuffer) ---
+
+	@(link_name="ShowDemoWindow")
+	ImGui_ShowDemoWindow :: proc "c" () ---
 }
 
 SCR_WIDTH			:: 1024
@@ -78,8 +81,8 @@ main :: proc()
 	Window := glfw.CreateWindow(SCR_WIDTH, SCR_HEIGHT, "SolarSystem", nil, nil)
 
 	glfw.SetFramebufferSizeCallback(Window, WindowResizeCallback)
-	glfw.SetCursorPosCallback(Window, MouseCallback)
-	glfw.SetInputMode(Window, glfw.CURSOR, glfw.CURSOR_DISABLED)
+	// glfw.SetCursorPosCallback(Window, MouseCallback)
+	// glfw.SetInputMode(Window, glfw.CURSOR, glfw.CURSOR_DISABLED)
 
 	///////////////////////////////////////////////////////////////////////////
 	// Instance
@@ -226,6 +229,10 @@ main :: proc()
 
 		CommandBuffer, ImageIndex, FrameIndex := BeginFrame(Device, &Swapchain)
 
+		ImGui_NewFrame()
+
+		ImGui_ShowDemoWindow()
+
 		// Uniform buffers
 		Transform.World = Mat4Rotate(Time, v3{0, 0, 1})
 		Transform.View = Mat4LookAtRH(gCamera.Pos, gCamera.Pos + gCamera.Front, gCamera.Up)
@@ -313,9 +320,13 @@ main :: proc()
 			vk.CmdBindDescriptorSets(CommandBuffer, .GRAPHICS, Pipeline.Layout, 0, 1, &Device.GlobalDescriptorSet.Handle, 0, nil)
 			vk.CmdPushConstants(CommandBuffer, Pipeline.Layout, Pipeline.PushConstantRange.stageFlags, 0, size_of(push_constant), &PushConstant)
 			vk.CmdDrawIndexed(CommandBuffer, len(Indices), 1, 0, 0, 0)
+
+			ImGui_Render(CommandBuffer)
+
 			vk.CmdEndRendering(CommandBuffer)
 			vk.CmdPipelineBarrier(CommandBuffer, {.COLOR_ATTACHMENT_OUTPUT}, {.BOTTOM_OF_PIPE}, {}, 0, nil, 0, nil, 1, &ReadBarrier)
 		VK_CHECK(vk.EndCommandBuffer(CommandBuffer))
+
 
 		PresentFrame(Device, Swapchain, CommandBuffer)
 

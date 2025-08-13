@@ -25,5 +25,6 @@ struct init_data
 IMGUI_BINDING_API		void Init(init_data *InitData);
 IMGUI_BINDING_API		void NewFrame();
 IMGUI_BINDING_API		void Render(VkCommandBuffer CommandBuffer);
+IMGUI_BINDING_API		void ShowDemoWindow();
 
 #endif // __IMGUI_BINDING_H__
