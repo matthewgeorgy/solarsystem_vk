@@ -81,25 +81,16 @@ main :: proc()
 	///////////////////////////////////////////////////////////////////////////
 	// Vertex buffers
 
-	Vertices := [?]f32 {
-		-0.5, -0.5,		1.0, 0.0,
-		 0.5, -0.5,		0.0, 0.0,
-		 0.5,  0.5,		0.0, 1.0,
-		-0.5,  0.5,		1.0, 1.0,
-	}
-	Indices := [?]u32 {
-		0, 1, 2,
-		2, 3, 0,
-	}
+	Vertices, Indices := GenerateSphereData()
 
 	VertexBufferDesc := buffer_desc {
-		Size = size_of(Vertices),
+		Size = vk.DeviceSize(len(Vertices) * size_of(f32)),
 		Usage = .DEFAULT,
 		BindFlags = {.VERTEX_BUFFER, .SHADER_RESOURCE},
 	}
 
 	IndexBufferDesc := buffer_desc {
-		Size = size_of(Indices),
+		Size = vk.DeviceSize(len(Indices) * size_of(u32)),
 		Usage = .DEFAULT,
 		BindFlags = {.INDEX_BUFFER},
 	}
@@ -289,7 +280,7 @@ main :: proc()
 			vk.CmdBindIndexBuffer(CommandBuffer, IndexBuffer.Handle, 0, .UINT32)
 			vk.CmdBindDescriptorSets(CommandBuffer, .GRAPHICS, Pipeline.Layout, 0, 1, &Device.GlobalDescriptorSet.Handle, 0, nil)
 			vk.CmdPushConstants(CommandBuffer, Pipeline.Layout, Pipeline.PushConstantRange.stageFlags, 0, size_of(push_constant), &PushConstant)
-			vk.CmdDrawIndexed(CommandBuffer, len(Indices), 1, 0, 0, 0)
+			vk.CmdDrawIndexed(CommandBuffer, cast(u32)len(Indices), 1, 0, 0, 0)
 
 			ImGui_Render(CommandBuffer)
 
@@ -394,5 +385,73 @@ MouseCallback :: proc "c" (Window : glfw.WindowHandle, XPos, YPos : f64)
 	{
 		FirstMouse = true
 	}
+}
+
+GenerateSphereData :: proc() -> ([dynamic]f32, [dynamic]u32)
+{
+	Vertices : [dynamic]f32
+	Indices : [dynamic]u32
+
+    SectorCount : int = 36
+	StackCount : int = 18
+	SectorStep : f32 = (2 * PI) / f32(SectorCount)
+    StackStep : f32 = PI / f32(StackCount)
+
+    for I := 0; I <= StackCount; I += 1
+    {
+		StackAngle := (PI / 2) - (f32(I) * StackStep)
+        xy := Cos(StackAngle)
+        z := Sin(StackAngle)
+
+        for J := 0; J <= SectorCount; J += 1
+        {
+			SectorAngle := f32(J) * SectorStep
+
+            // Vertex coords
+            x := xy * Cos(SectorAngle)
+            y := xy * Sin(SectorAngle)
+            append(&Vertices, x)
+            append(&Vertices, y)
+            append(&Vertices, z)
+
+            // Tex coords
+            s := cast(f32)J / f32(SectorCount)
+            t := cast(f32)I / f32(StackCount)
+            append(&Vertices, s)
+            append(&Vertices, t)
+
+            // Normals
+            append(&Vertices, x)
+            append(&Vertices, y)
+            append(&Vertices, z)
+        }
+    }
+
+    for I := 0; I < StackCount; I += 1
+    {
+		k1 : u32 = u32(I * (SectorCount + 1))
+        k2 : u32 = k1 + u32(SectorCount + 1)
+
+        for J := 0; J < SectorCount; J += 1
+        {
+            if I != 0
+            {
+                append(&Indices, u32(k1))
+                append(&Indices, u32(k2))
+                append(&Indices, u32(k1 + 1))
+            }
+            if I != (StackCount - 1)
+            {
+                append(&Indices, u32(k1 + 1))
+                append(&Indices, u32(k2))
+                append(&Indices, u32(k2 + 1))
+            }
+
+			k1 += 1
+			k2 += 1
+        }
+    }
+
+	return Vertices, Indices
 }
 

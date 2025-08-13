@@ -6,8 +6,9 @@ struct ps_input
 
 struct vertex
 {
-	float2 Pos;
+	float3 Pos;
 	float2 TexCoord;
+	float3 Normal;
 };
 
 struct transform
@@ -35,7 +36,7 @@ main(uint VertexID : SV_VertexID)
 	vertex Input = VertexBuffers[PushConstants.VertexBufferID][VertexID];
 	transform Transform = TransformBuffers[PushConstants.TransformBufferID][0];
 
-	Output.Pos = mul(Transform.World, float4(Input.Pos, 0.5, 1));
+	Output.Pos = mul(Transform.World, float4(Input.Pos, 1));
 	Output.Pos = mul(Transform.View, Output.Pos);
 	Output.Pos = mul(Transform.Proj, Output.Pos);
 
