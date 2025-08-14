@@ -27,7 +27,7 @@ gCamera := camera {
 	Pos = v3{2, 0, 2},
 	Front = v3{0, 0, -1},
 	Up = v3{0, 1, 0},
-	Speed = 0.001,
+	Speed = 0.05,
 	MouseSens = 0.1,
 }
 
@@ -171,10 +171,18 @@ main :: proc()
 	///////////////////////////////////////////////////////////////////////////
 	// Planets
 
-	Planets : [2]planet
+	Planets : [10]planet
 
-	Planets[0] = CreatePlanet(Device, "assets/earth.jpg", 0, 5)
-	Planets[1] = CreatePlanet(Device, "assets/mars.jpg", 3, 3)
+	Planets[0] = CreatePlanet(Device, "assets/sun.jpg", 0, 0, 20, 0, 0)
+	Planets[1] = CreatePlanet(Device, "assets/mercury.jpg", 30, 1, 1, 0.0171, 0)
+	Planets[2] = CreatePlanet(Device, "assets/venus.jpg", 42, 0.39, 2.85, 0.0041, -177.4)
+	Planets[3] = CreatePlanet(Device, "assets/earth.jpg", 55, 0.24, 3, 1, -23)
+	Planets[4] = CreatePlanet(Device, "assets/mars.jpg", 68, 0.13, 1.5, 0.9756, -25.2)
+	Planets[5] = CreatePlanet(Device, "assets/jupiter.jpg", 125, 0.02, 11, 2.42, -3.1)
+	Planets[6] = CreatePlanet(Device, "assets/saturn.jpg", 165, 0.0082, 9.0, 2.2479, -26.7)
+	Planets[7] = CreatePlanet(Device, "assets/uranus.jpg", 195, 0.0029, 4, 1.3936, -97.8)
+	Planets[8] = CreatePlanet(Device, "assets/neptune.jpg", 209.0, 0.0015, 3.88, 0.6666, -28.3)
+	Planets[9] = CreatePlanet(Device, "assets/pluto.jpg", 218, 0.00097, 0.19, 0.1569, -122.5)
 
 	///////////////////////////////////////////////////////////////////////////
 	// Main loop
@@ -287,7 +295,7 @@ main :: proc()
 			vk.CmdSetScissor(CommandBuffer, 0, 1, &Scissor)
 			vk.CmdBindDescriptorSets(CommandBuffer, .GRAPHICS, Pipeline.Layout, 0, 1, &Device.GlobalDescriptorSet.Handle, 0, nil)
 
-			UpdatePlanets(Planets[:], FrameIndex)
+			UpdatePlanets(Planets[:], FrameIndex, Time)
 			RenderPlanets(CommandBuffer, VertexBuffer, IndexBuffer, FrameIndex, Planets[:], Pipeline)
 
 			ImGui_Render(CommandBuffer)
@@ -298,7 +306,7 @@ main :: proc()
 
 		PresentFrame(Device, Swapchain, CommandBuffer)
 
-		Time += 0.1
+		Time += 0.001
 	}
 }
 
