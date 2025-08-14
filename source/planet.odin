@@ -10,15 +10,11 @@ planet :: struct
 	Radius : f32,
 
 	// GPU data
-	VertexBuffer : buffer,
-	IndexBuffer : buffer,
 	TransformBuffers : [FRAMEBUFFER_COUNT]buffer,
 	Texture : image,
 }
 
 CreatePlanet :: proc(Device : device,
-					 VertexBuffer : buffer,
-					 IndexBuffer : buffer,
 					 TexturePath : cstring,
 				 	 Distance : f32,
 				 	 Radius : f32,) -> planet
@@ -27,9 +23,6 @@ CreatePlanet :: proc(Device : device,
 
 	Planet.Distance = Distance
 	Planet.Radius = Radius
-
-	Planet.VertexBuffer = VertexBuffer
-	Planet.IndexBuffer = IndexBuffer
 
 	TransformBufferDesc := buffer_desc {
 		Size = size_of(transform),
@@ -73,14 +66,14 @@ UpdatePlanets :: proc(Planets : []planet, FrameIndex : u32)
 	}
 }
 
-RenderPlanets :: proc(CommandBuffer : vk.CommandBuffer, FrameIndex : u32, Planets : []planet, Pipeline : pipeline)
+RenderPlanets :: proc(CommandBuffer : vk.CommandBuffer, VertexBuffer, IndexBuffer : buffer, FrameIndex : u32, Planets : []planet, Pipeline : pipeline)
 {
+	vk.CmdBindIndexBuffer(CommandBuffer, IndexBuffer.Handle, 0, .UINT32)
+
 	for Planet in Planets
 	{
-		vk.CmdBindIndexBuffer(CommandBuffer, Planet.IndexBuffer.Handle, 0, .UINT32)
-
 		PushConstant := push_constant {
-			VertexBufferID = Planet.VertexBuffer.BindlessID,
+			VertexBufferID = VertexBuffer.BindlessID,
 			TransformBufferID = Planet.TransformBuffers[FrameIndex].BindlessID,
 			TextureID = Planet.Texture.BindlessID,
 			SamplerID = 1,
@@ -88,7 +81,7 @@ RenderPlanets :: proc(CommandBuffer : vk.CommandBuffer, FrameIndex : u32, Planet
 
 		vk.CmdPushConstants(CommandBuffer, Pipeline.Layout, Pipeline.PushConstantRange.stageFlags, 0, size_of(push_constant), &PushConstant)
 
-		vk.CmdDrawIndexed(CommandBuffer, u32(Planet.IndexBuffer.Size / 4), 1, 0, 0, 0)
+		vk.CmdDrawIndexed(CommandBuffer, u32(IndexBuffer.Size / 4), 1, 0, 0, 0)
 	}
 }
 
