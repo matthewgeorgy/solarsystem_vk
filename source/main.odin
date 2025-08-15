@@ -90,8 +90,8 @@ main :: proc()
 	///////////////////////////////////////////////////////////////////////////
 	// Shaders
 
-	VsModule := CreateShader(Device.Device, "build/shader_vs.cso")
-	FsModule := CreateShader(Device.Device, "build/shader_ps.cso")
+	PlanetVS := CreateShader(Device.Device, "build/planet_vs.cso")
+	PlanetFS := CreateShader(Device.Device, "build/planet_ps.cso")
 
 	///////////////////////////////////////////////////////////////////////////
 	// Vertex buffers
@@ -141,8 +141,8 @@ main :: proc()
 	// Pipeline
 
 	PipelineDesc := pipeline_desc {
-		VS = VsModule,
-		FS = FsModule,
+		VS = PlanetVS,
+		FS = PlanetFS,
 		ColorFormat = Swapchain.ColorFormat,
 		DepthFormat = Swapchain.DepthFormat,
 	}
