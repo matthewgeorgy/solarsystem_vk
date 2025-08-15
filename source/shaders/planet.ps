@@ -2,6 +2,8 @@ struct ps_input
 {
 	float4 Pos : SV_Position;
 	float2 TexCoord : TEXCOORD;
+	float3 FragPos : FRAG_POS;
+	float3 Normal : NORMAL;
 };
 
 struct push_constants
@@ -20,9 +22,28 @@ SamplerState Samplers[] : register(s2, space0);
 float4
 main(ps_input Input) : SV_Target
 {
+	// Texture
 	Texture2D<float4> Texture = Textures[PushConstants.TextureID];
 	SamplerState LinearSampler = Samplers[PushConstants.SamplerID];
+	float3 ObjectColor = Texture.Sample(LinearSampler, Input.TexCoord).xyz;
 
-	return Texture.Sample(LinearSampler, Input.TexCoord);
+	// Light params
+	float3 LightPos = float3(0, 0, 0);
+	float3 LightColor = float3(1, 1, 1);
+
+	// Ambient
+	float AmbientStrength = 0.25f;
+	float3 Ambient = AmbientStrength * LightColor;
+
+	// Diffuse
+	float3 Normal = normalize(Input.Normal);
+	float3 LightDir = normalize(LightPos - Input.FragPos);
+	float DiffuseStrength = max(dot(Normal, LightDir), 0.0);
+	float3 Diffuse = DiffuseStrength * LightColor;
+
+	// Result
+	float3 Result = (Ambient + Diffuse) * ObjectColor;
+
+	return float4(Result, 1);
 }
 

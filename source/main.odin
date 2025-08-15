@@ -1,4 +1,5 @@
-/* TODO(matthew):
+/*
+	TODO(matthew):
 	- Mesh loading for rocks
 	- Instancing:
 		- Asteroid belt
@@ -7,7 +8,6 @@
 	- ImGui simulation controls
 	- Shaders:
 		- Sun
-		- Planets
 		- Skybox
 		- Asteroid belt
 		- Saturn rings
