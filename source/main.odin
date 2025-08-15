@@ -1,3 +1,18 @@
+/* TODO(matthew):
+	- Mesh loading for rocks
+	- Instancing:
+		- Asteroid belt
+		- Saturn rings
+	- Cubemap skybox
+	- ImGui simulation controls
+	- Shaders:
+		- Sun
+		- Planets
+		- Skybox
+		- Asteroid belt
+		- Saturn rings
+*/
+
 package main
 
 import fmt 		"core:fmt"
@@ -123,22 +138,6 @@ main :: proc()
 	LinearSampler := CreateSampler(Device, &SamplerDesc)
 
 	///////////////////////////////////////////////////////////////////////////
-	// Uniform buffers
-
-	Transform : transform
-	TransformBuffers : [FRAMEBUFFER_COUNT]buffer
-	TransformBufferDesc := buffer_desc {
-		Size = size_of(transform),
-		Usage = .UPLOAD,
-		BindFlags = {.SHADER_RESOURCE},
-	}
-
-	for I in 0..<FRAMEBUFFER_COUNT
-	{
-		TransformBuffers[I] = CreateBuffer(Device, &TransformBufferDesc)
-	}
-
-	///////////////////////////////////////////////////////////////////////////
 	// Pipeline
 
 	PipelineDesc := pipeline_desc {
@@ -210,12 +209,6 @@ main :: proc()
 			}
 		ImGui_End()
 
-		// Uniform buffers
-		Transform.World = Mat4Rotate(Time, v3{0, 0, 1})
-		Transform.View = Mat4LookAtRH(gCamera.Pos, gCamera.Pos + gCamera.Front, gCamera.Up)
-		Transform.Proj = Mat4PerspectiveRH(45, f32(SCR_WIDTH) / f32(SCR_HEIGHT), 0.1, 1000.0)
-		libc.memcpy(TransformBuffers[FrameIndex].Data, &Transform, size_of(Transform))
-
 		// Command buffer recording goes here
 		// ...
 		CommandBeginInfo := vk.CommandBufferBeginInfo {sType = .COMMAND_BUFFER_BEGIN_INFO}
@@ -278,13 +271,6 @@ main :: proc()
 				levelCount = 1,
 				layerCount = 1,
 			}
-		}
-
-		PushConstant := push_constant {
-			VertexBufferID = VertexBuffer.BindlessID,
-			TransformBufferID = TransformBuffers[FrameIndex].BindlessID,
-			TextureID = Texture.BindlessID,
-			SamplerID = LinearSampler.BindlessID,
 		}
 
 		VK_CHECK(vk.BeginCommandBuffer(CommandBuffer, &CommandBeginInfo))

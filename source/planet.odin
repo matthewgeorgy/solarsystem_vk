@@ -95,6 +95,9 @@ UpdatePlanets :: proc(Planets : []planet, FrameIndex : u32, Time : f32)
 		Translate := Mat4Translate(Planet.OrbitalPos)
 		Spin := Mat4Rotate(Planet.RotationAngle, Planet.TiltAxis)
 
+		// TODO(matthew:) This is kinda sucky, gonna have to do separate shaders
+		// for the planets and sun, since the latter is a light source, whereas
+		// the former need to get lighting. Will strip this out eventually.
 		if Planet.Distance != 0
 		{
 			Transform.World = Translate * Scale * Spin * Tilt * Align
@@ -108,7 +111,6 @@ UpdatePlanets :: proc(Planets : []planet, FrameIndex : u32, Time : f32)
 		Transform.Proj = Mat4PerspectiveRH(45.0, f32(SCR_WIDTH) / f32(SCR_HEIGHT), 0.1, 1000.0)
 
 		libc.memcpy(Planet.TransformBuffers[FrameIndex].Data, &Transform, size_of(transform))
-
 	}
 }
 
