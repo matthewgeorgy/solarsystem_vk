@@ -73,18 +73,10 @@ main :: proc()
 	glfw.SetInputMode(Window, glfw.CURSOR, glfw.CURSOR_DISABLED)
 
 	///////////////////////////////////////////////////////////////////////////
-	// Instance
+	// Vulkan setup
 	
 	Instance := CreateInstance(Window)
-
-	///////////////////////////////////////////////////////////////////////////
-	// Device
-
 	Device := CreateDevice(Instance)
-
-	///////////////////////////////////////////////////////////////////////////
-	// Swapchain
-
 	Swapchain := CreateSwapchain(Device, Instance)
 
 	///////////////////////////////////////////////////////////////////////////
@@ -96,39 +88,25 @@ main :: proc()
 	///////////////////////////////////////////////////////////////////////////
 	// Vertex buffers
 
-	Vertices, Indices := GenerateSphereData()
+	SphereVertices, SphereIndices := GenerateSphereData()
 
 	VertexBufferDesc := buffer_desc {
-		Size = vk.DeviceSize(len(Vertices) * size_of(f32)),
+		Size = vk.DeviceSize(len(SphereVertices) * size_of(f32)),
 		Usage = .DEFAULT,
 		BindFlags = {.VERTEX_BUFFER, .SHADER_RESOURCE},
 	}
 
 	IndexBufferDesc := buffer_desc {
-		Size = vk.DeviceSize(len(Indices) * size_of(u32)),
+		Size = vk.DeviceSize(len(SphereIndices) * size_of(u32)),
 		Usage = .DEFAULT,
 		BindFlags = {.INDEX_BUFFER},
 	}
 
-	VertexBuffer := CreateBuffer(Device, &VertexBufferDesc, &Vertices[0])
-	IndexBuffer := CreateBuffer(Device, &IndexBufferDesc, &Indices[0])
+	SphereVertexBuffer := CreateBuffer(Device, &VertexBufferDesc, &SphereVertices[0])
+	SphereIndexBuffer := CreateBuffer(Device, &IndexBufferDesc, &SphereIndices[0])
 
 	///////////////////////////////////////////////////////////////////////////
-	// Textures
-
-	TextureWidth, TextureHeight, NumChannels : i32
-
-	TextureData := stbi.load("assets/glass.png", &TextureWidth, &TextureHeight, &NumChannels, 4)
-
-	TextureDesc := image_desc {
-		Width = u32(TextureWidth),
-		Height = u32(TextureHeight),
-		Format = .R8G8B8A8_UNORM,
-		Usage = .DEFAULT,
-		BindFlags = {.SHADER_RESOURCE},
-	}
-
-	Texture := CreateImage(Device, &TextureDesc, TextureData)
+	// Sampler
 
 	SamplerDesc := sampler_desc{
 		Filter = .LINEAR,
@@ -282,7 +260,7 @@ main :: proc()
 			vk.CmdBindDescriptorSets(CommandBuffer, .GRAPHICS, Pipeline.Layout, 0, 1, &Device.GlobalDescriptorSet.Handle, 0, nil)
 
 			UpdatePlanets(Planets[:], FrameIndex, Time)
-			RenderPlanets(CommandBuffer, VertexBuffer, IndexBuffer, FrameIndex, Planets[:], Pipeline)
+			RenderPlanets(CommandBuffer, SphereVertexBuffer, SphereIndexBuffer, FrameIndex, Planets[:], Pipeline)
 
 			ImGui_Render(CommandBuffer)
 
