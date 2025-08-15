@@ -78,6 +78,7 @@ main :: proc()
 	Instance := CreateInstance(Window)
 	Device := CreateDevice(Instance)
 	Swapchain := CreateSwapchain(Device, Instance)
+	stbi.set_flip_vertically_on_load(1)
 
 	///////////////////////////////////////////////////////////////////////////
 	// Shaders
@@ -150,16 +151,16 @@ main :: proc()
 
 	Planets : [10]planet
 
-	Planets[0] = CreatePlanet(Device, "assets/sun.jpg", 0, 0, 20, 0, 0)
-	Planets[1] = CreatePlanet(Device, "assets/mercury.jpg", 30, 1, 1, 0.0171, 0)
-	Planets[2] = CreatePlanet(Device, "assets/venus.jpg", 42, 0.39, 2.85, 0.0041, -177.4)
-	Planets[3] = CreatePlanet(Device, "assets/earth.jpg", 55, 0.24, 3, 1, -23)
-	Planets[4] = CreatePlanet(Device, "assets/mars.jpg", 68, 0.13, 1.5, 0.9756, -25.2)
-	Planets[5] = CreatePlanet(Device, "assets/jupiter.jpg", 125, 0.02, 11, 2.42, -3.1)
-	Planets[6] = CreatePlanet(Device, "assets/saturn.jpg", 165, 0.0082, 9.0, 2.2479, -26.7)
-	Planets[7] = CreatePlanet(Device, "assets/uranus.jpg", 195, 0.0029, 4, 1.3936, -97.8)
-	Planets[8] = CreatePlanet(Device, "assets/neptune.jpg", 209.0, 0.0015, 3.88, 0.6666, -28.3)
-	Planets[9] = CreatePlanet(Device, "assets/pluto.jpg", 218, 0.00097, 0.19, 0.1569, -122.5)
+	Planets[0] = CreatePlanet(Device, "assets/sun.jpg", SUN_DATA)
+	Planets[1] = CreatePlanet(Device, "assets/mercury.jpg", MERCURY_DATA)
+	Planets[2] = CreatePlanet(Device, "assets/venus.jpg", VENUS_DATA)
+	Planets[3] = CreatePlanet(Device, "assets/earth.jpg", EARTH_DATA)
+	Planets[4] = CreatePlanet(Device, "assets/mars.jpg", MARS_DATA)
+	Planets[5] = CreatePlanet(Device, "assets/jupiter.jpg", JUPITER_DATA)
+	Planets[6] = CreatePlanet(Device, "assets/saturn.jpg", SATURN_DATA)
+	Planets[7] = CreatePlanet(Device, "assets/uranus.jpg", URANUS_DATA)
+	Planets[8] = CreatePlanet(Device, "assets/neptune.jpg", NEPTUNE_DATA)
+	Planets[9] = CreatePlanet(Device, "assets/pluto.jpg", PLUTO_DATA)
 
 	///////////////////////////////////////////////////////////////////////////
 	// Main loop

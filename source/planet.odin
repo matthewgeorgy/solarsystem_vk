@@ -4,14 +4,19 @@ import stbi 	"vendor:stb/image"
 import vk		"vendor:vulkan"
 import libc		"core:c/libc"
 
+planet_data :: struct
+{
+	Distance : f32,
+	OrbitalPeriod : f32,
+	Radius : f32,
+	RotationSpeed : f32,
+	TiltAngle : f32,
+}
+
 planet :: struct
 {
 	// Fixed constants
-	Distance : f32,
-	Radius : f32,
-	OrbitalPeriod : f32,
-	RotationSpeed : f32,
-	TiltAngle : f32,
+	using Data : planet_data,
 	TiltAxis : v3, // Computed with TiltAngle
 
 	// Updated per frame
@@ -25,20 +30,12 @@ planet :: struct
 
 CreatePlanet :: proc(Device : device,
 					 TexturePath : cstring,
-				 	 Distance : f32,
-				 	 OrbitalPeriod : f32,
-				 	 Radius : f32,
-				 	 RotationSpeed : f32,
-				 	 TiltAngle : f32) -> planet
+					 PlanetData : planet_data) -> planet
 {
 	Planet : planet
 
-	Planet.Distance = Distance
-	Planet.Radius = Radius
-	Planet.OrbitalPeriod = OrbitalPeriod
-	Planet.RotationSpeed = RotationSpeed
-	Planet.TiltAngle = TiltAngle
-	Planet.TiltAxis = ComputeTiltAxis(-TiltAngle)
+	Planet.Data = PlanetData
+	Planet.TiltAxis = ComputeTiltAxis(-Planet.TiltAngle)
 
 	TransformBufferDesc := buffer_desc {
 		Size = size_of(transform),
@@ -132,4 +129,15 @@ RenderPlanets :: proc(CommandBuffer : vk.CommandBuffer, VertexBuffer, IndexBuffe
 		vk.CmdDrawIndexed(CommandBuffer, u32(IndexBuffer.Size / 4), 1, 0, 0, 0)
 	}
 }
+
+SUN_DATA :: planet_data{0, 0, 20, 0, 0}
+MERCURY_DATA :: planet_data{30, 1, 1, 0.0171, 0}
+VENUS_DATA :: planet_data{42, 0.39, 2.85, 0.0041, -177.4}
+EARTH_DATA :: planet_data{55, 0.24, 3, 1, -23}
+MARS_DATA :: planet_data{68, 0.13, 1.5, 0.9756, -25.2}
+JUPITER_DATA :: planet_data{125, 0.02, 11, 2.42, -3.1}
+SATURN_DATA :: planet_data{165, 0.0082, 9.0, 2.2479, -26.7}
+URANUS_DATA :: planet_data{195, 0.0029, 4, 1.3936, -97.8}
+NEPTUNE_DATA :: planet_data{209.0, 0.0015, 3.88, 0.6666, -28.3}
+PLUTO_DATA :: planet_data{218, 0.00097, 0.19, 0.1569, -122.5}
 
