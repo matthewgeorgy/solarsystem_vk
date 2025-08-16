@@ -1,13 +1,10 @@
 /*
 	TODO(matthew):
-	- Mesh loading for rocks
 	- Instancing:
-		- Asteroid belt
 		- Saturn rings
 	- ImGui simulation controls
 	- Shaders:
 		- Sun
-		- Asteroid belt
 		- Saturn rings
 */
 
@@ -55,6 +52,13 @@ push_constant :: struct
 	SamplerID : u32,
 }
 
+rock_push_constant :: struct
+{
+	ViewProj : m4,
+	VertexBufferID : u32,
+	TransformBufferID : u32,
+}
+
 main :: proc()
 {
 	///////////////////////////////////////////////////////////////////////////
@@ -86,6 +90,8 @@ main :: proc()
 	PlanetFS := CreateShader(Device.Device, "build/planet_ps.cso")
 	SkyboxVS := CreateShader(Device.Device, "build/skybox_vs.cso")
 	SkyboxFS := CreateShader(Device.Device, "build/skybox_ps.cso")
+	RockVS := CreateShader(Device.Device, "build/rock_vs.cso")
+	RockFS := CreateShader(Device.Device, "build/rock_ps.cso")
 
 	///////////////////////////////////////////////////////////////////////////
 	// Vertex buffers
@@ -154,6 +160,72 @@ main :: proc()
 	SkyboxIndexBuffer := CreateBuffer(Device, &SkyboxIndexBufferDesc, &SkyboxIndices[0])
 
 	///////////////////////////////////////////////////////////////////////////
+	// Rocks
+
+	RockMesh := LoadMesh("assets/rock/rock.obj")
+
+	RockVertexBufferDesc := buffer_desc {
+		Size = size_of(mesh_vertex) * vk.DeviceSize(len(RockMesh.Vertices)),
+		Usage = .DEFAULT,
+		BindFlags = {.VERTEX_BUFFER, .SHADER_RESOURCE},
+	}
+
+	RockVertexBuffer := CreateBuffer(Device, &RockVertexBufferDesc, &RockMesh.Vertices[0])
+
+	///////////////////////////////////////////////////////////////////////////
+	// Asteroid belt
+
+	ASTEROID_BELT_COUNT :: 3000
+
+	AsteroidBeltMatrices := make([]m4, ASTEROID_BELT_COUNT)
+	AsteroidBeltMatrixBuffer : buffer
+
+	libc.srand(cast(u32)glfw.GetTime())
+	Radius : f32 = 77.5
+	Offset : f32 = 2.5
+	Disp : f32
+
+	for I := 0; I < ASTEROID_BELT_COUNT; I += 1
+	{
+		WorldMatrix : m4
+
+		// Translation
+		Angle := f32(I) / f32(ASTEROID_BELT_COUNT) * 360.0
+		Disp = f32(libc.rand() % i32(2 * Offset * 100)) / 100.0 - Offset
+		MatX := Sin(Angle) * Radius + Disp
+
+		Disp = f32(libc.rand() % i32(2 * Offset * 100)) / 100.0 - Offset
+		MatY := Disp * 0.4
+
+		Disp = f32(libc.rand() % i32(2 * Offset * 100)) / 100.0 - Offset
+		MatZ := Cos(Angle) * Radius + Disp
+
+		Translate := Mat4Translate(v3{MatX, MatY, MatZ})
+
+		// Scale
+		ScaleValue := f32(libc.rand() % 20) / 100.0
+		Scale := Mat4Scale(ScaleValue)
+
+		// Rotation
+		RotationAngle := f32(libc.rand() % 360)
+		Rotate := Mat4Rotate(RotationAngle, v3{0.4, 0.6, 0.8})
+
+		WorldMatrix = Translate * Scale * Rotate
+
+		AsteroidBeltMatrices[I] = WorldMatrix
+	}
+
+	{
+		Desc := buffer_desc {
+			Size = size_of(m4) * ASTEROID_BELT_COUNT,
+			Usage = .DEFAULT,
+			BindFlags = {.VERTEX_BUFFER, .SHADER_RESOURCE},
+		}
+
+		AsteroidBeltMatrixBuffer = CreateBuffer(Device, &Desc, &AsteroidBeltMatrices[0])
+	}
+
+	///////////////////////////////////////////////////////////////////////////
 	// Sampler
 
 	SamplerDesc := sampler_desc{
@@ -179,6 +251,11 @@ main :: proc()
 	PipelineDesc.FS = SkyboxFS
 
 	SkyboxPipeline := CreatePipeline(Device, &PipelineDesc)
+
+	PipelineDesc.VS = RockVS
+	PipelineDesc.FS = RockFS
+
+	RockPipeline := CreatePipeline(Device, &PipelineDesc)
 
 	///////////////////////////////////////////////////////////////////////////
 	// ImGui
@@ -311,14 +388,27 @@ main :: proc()
 		VK_CHECK(vk.BeginCommandBuffer(CommandBuffer, &CommandBeginInfo))
 			vk.CmdPipelineBarrier(CommandBuffer, {.TOP_OF_PIPE}, {.COLOR_ATTACHMENT_OUTPUT}, {}, 0, nil, 0, nil, 1, &WriteBarrier)
 			vk.CmdBeginRendering(CommandBuffer, &RenderingInfo)
-			vk.CmdBindPipeline(CommandBuffer, .GRAPHICS, PlanetPipeline.Handle)
 			vk.CmdSetViewport(CommandBuffer, 0, 1, &Viewport)
 			vk.CmdSetScissor(CommandBuffer, 0, 1, &Scissor)
 			vk.CmdBindDescriptorSets(CommandBuffer, .GRAPHICS, PlanetPipeline.Layout, 0, 1, &Device.GlobalDescriptorSet.Handle, 0, nil)
 
+			// Planets
+			vk.CmdBindPipeline(CommandBuffer, .GRAPHICS, PlanetPipeline.Handle)
 			UpdatePlanets(Planets[:], FrameIndex, Time)
 			RenderPlanets(CommandBuffer, SphereVertexBuffer, SphereIndexBuffer, FrameIndex, Planets[:], PlanetPipeline, Proj * View)
 
+			// Rocks
+			RockPushConstant := rock_push_constant {
+				VertexBufferID = RockVertexBuffer.BindlessID,
+				TransformBufferID = AsteroidBeltMatrixBuffer.BindlessID,
+				ViewProj = Proj * View,
+			}
+
+			vk.CmdBindPipeline(CommandBuffer, .GRAPHICS, RockPipeline.Handle)
+			vk.CmdPushConstants(CommandBuffer, RockPipeline.Layout, RockPipeline.PushConstantRange.stageFlags, 0, size_of(rock_push_constant), &RockPushConstant)
+			vk.CmdDraw(CommandBuffer, cast(u32)len(RockMesh.Vertices), ASTEROID_BELT_COUNT, 0, 0)
+
+			// Skybox
 			View[0, 3] = 0
 			View[1, 3] = 0
 			View[2, 3] = 0

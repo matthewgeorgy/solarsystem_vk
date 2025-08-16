@@ -1,0 +1,40 @@
+struct ps_input
+{
+	float4 Pos : SV_Position;
+	float3 FragPos : FRAG_POS;
+	float3 Normal : NORMAL;
+};
+
+struct push_constants
+{
+	float4x4 ViewProj;
+	uint VertexBufferID;
+	uint TransformBufferID;
+};
+
+[[vk::push_constant]] push_constants PushConstants;
+
+float4
+main(ps_input Input) : SV_Target
+{
+	// Light params
+	float3 ObjectColor = float3(0.55, 0.55, 0.55);
+	float3 LightPos = float3(0, 0, 0);
+	float3 LightColor = float3(1, 1, 1);
+
+	// Ambient
+	float AmbientStrength = 0.25f;
+	float3 Ambient = AmbientStrength * LightColor;
+
+	// Diffuse
+	float3 Normal = normalize(Input.Normal);
+	float3 LightDir = normalize(LightPos - Input.FragPos);
+	float DiffuseStrength = max(dot(Normal, LightDir), 0.0);
+	float3 Diffuse = DiffuseStrength * LightColor;
+
+	// Result
+	float3 Result = (Ambient + Diffuse) * ObjectColor;
+
+	return float4(Result, 1);
+}
+
