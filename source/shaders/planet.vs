@@ -20,6 +20,8 @@ struct transform
 
 struct push_constants
 {
+	float4x4 ViewProj;
+
 	uint VertexBufferID;
 	uint TransformBufferID;
 	uint TextureID;
@@ -41,8 +43,9 @@ main(uint VertexID : SV_VertexID)
 	transform Transform = TransformBuffers[PushConstants.TransformBufferID][0];
 
 	Output.Pos = mul(Transform.World, float4(Input.Pos, 1));
-	Output.Pos = mul(Transform.View, Output.Pos);
-	Output.Pos = mul(Transform.Proj, Output.Pos);
+	/* Output.Pos = mul(Transform.View, Output.Pos); */
+	/* Output.Pos = mul(Transform.Proj, Output.Pos); */
+	Output.Pos = mul(PushConstants.ViewProj, Output.Pos);
 
 	Output.TexCoord = Input.TexCoord;
 

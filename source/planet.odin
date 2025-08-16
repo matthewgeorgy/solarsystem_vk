@@ -109,11 +109,13 @@ UpdatePlanets :: proc(Planets : []planet, FrameIndex : u32, Time : f32)
 		Transform.View = Mat4LookAtRH(gCamera.Pos, gCamera.Pos + gCamera.Front, gCamera.Up)
 		Transform.Proj = Mat4PerspectiveRH(45.0, f32(SCR_WIDTH) / f32(SCR_HEIGHT), 0.1, 1000.0)
 
+		Blah := Transform.Proj * Transform.View
+
 		libc.memcpy(Planet.TransformBuffers[FrameIndex].Data, &Transform, size_of(transform))
 	}
 }
 
-RenderPlanets :: proc(CommandBuffer : vk.CommandBuffer, VertexBuffer, IndexBuffer : buffer, FrameIndex : u32, Planets : []planet, Pipeline : pipeline)
+RenderPlanets :: proc(CommandBuffer : vk.CommandBuffer, VertexBuffer, IndexBuffer : buffer, FrameIndex : u32, Planets : []planet, Pipeline : pipeline, ViewProj : m4)
 {
 	vk.CmdBindIndexBuffer(CommandBuffer, IndexBuffer.Handle, 0, .UINT32)
 
@@ -124,6 +126,7 @@ RenderPlanets :: proc(CommandBuffer : vk.CommandBuffer, VertexBuffer, IndexBuffe
 			TransformBufferID = Planet.TransformBuffers[FrameIndex].BindlessID,
 			TextureID = Planet.Texture.BindlessID,
 			SamplerID = 1,
+			ViewProj = ViewProj,
 		}
 
 		vk.CmdPushConstants(CommandBuffer, Pipeline.Layout, Pipeline.PushConstantRange.stageFlags, 0, size_of(push_constant), &PushConstant)

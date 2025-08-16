@@ -48,6 +48,7 @@ gImGuiControl := false
 
 push_constant :: struct
 {
+	ViewProj : m4,
 	VertexBufferID : u32,
 	TransformBufferID : u32,
 	TextureID : u32,
@@ -233,11 +234,15 @@ main :: proc()
 	Time : f32
 	SomeFloat : f32
 	SomeBool : bool
+	View, Proj : m4
 
 	for !glfw.WindowShouldClose(Window)
 	{
 		glfw.PollEvents()
 		ProcessInput(Window)
+
+		View = Mat4LookAtRH(gCamera.Pos, gCamera.Pos + gCamera.Front, gCamera.Up)
+		Proj = Mat4PerspectiveRH(45.0, f32(SCR_WIDTH) / f32(SCR_HEIGHT), 0.1, 1000.0)
 
 		CommandBuffer, ImageIndex, FrameIndex := BeginFrame(Device, &Swapchain)
 
@@ -326,20 +331,17 @@ main :: proc()
 			vk.CmdBindDescriptorSets(CommandBuffer, .GRAPHICS, PlanetPipeline.Layout, 0, 1, &Device.GlobalDescriptorSet.Handle, 0, nil)
 
 			UpdatePlanets(Planets[:], FrameIndex, Time)
-			RenderPlanets(CommandBuffer, SphereVertexBuffer, SphereIndexBuffer, FrameIndex, Planets[:], PlanetPipeline)
+			RenderPlanets(CommandBuffer, SphereVertexBuffer, SphereIndexBuffer, FrameIndex, Planets[:], PlanetPipeline, Proj * View)
 
-			SkyboxTransform.View = Mat4LookAtRH(gCamera.Pos, gCamera.Pos + gCamera.Front, gCamera.Up)
-			SkyboxTransform.Proj = Mat4PerspectiveRH(45.0, f32(SCR_WIDTH) / f32(SCR_HEIGHT), 0.1, 1000.0)
-			SkyboxTransform.View[0, 3] = 0
-			SkyboxTransform.View[1, 3] = 0
-			SkyboxTransform.View[2, 3] = 0
-			libc.memcpy(SkyboxTransformBuffers[FrameIndex].Data, &SkyboxTransform, size_of(transform))
+			View[0, 3] = 0
+			View[1, 3] = 0
+			View[2, 3] = 0
 
 			SkyboxPushConstant := push_constant {
 				VertexBufferID = SkyboxVertexBuffer.BindlessID,
-				TransformBufferID = SkyboxTransformBuffers[FrameIndex].BindlessID,
 				TextureID = SkyboxTexture.BindlessID,
 				SamplerID = LinearSampler.BindlessID,
+				ViewProj = Proj * View,
 			}
 
 			vk.CmdBindPipeline(CommandBuffer, .GRAPHICS, SkyboxPipeline.Handle)
