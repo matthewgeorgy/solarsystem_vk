@@ -5,6 +5,8 @@ import glfw 	"vendor:glfw"
 import vk		"vendor:vulkan"
 import win32 	"core:sys/windows"
 import libc		"core:c/libc"
+import stbi 	"vendor:stb/image"
+import mem		"core:mem"
 
 instance :: struct
 {
@@ -908,6 +910,7 @@ image_desc :: struct
 	Format : vk.Format,
 	Usage : usage_flag,
 	BindFlags : bind_flags,
+	Cubemap : bool,
 }
 
 image :: struct
@@ -929,6 +932,8 @@ CreateImage :: proc(Device : device, Desc : ^image_desc, InitialData : rawptr = 
 
 	UsageFlags : vk.ImageUsageFlags
 	MemoryFlags : vk.MemoryPropertyFlags
+	CreateFlags : vk.ImageCreateFlags
+	LayerCount : u32 = 1
 
 	if .SHADER_RESOURCE in Desc.BindFlags
 	{
@@ -941,6 +946,12 @@ CreateImage :: proc(Device : device, Desc : ^image_desc, InitialData : rawptr = 
 		UsageFlags += {.TRANSFER_DST}
 	}
 
+	if Desc.Cubemap
+	{
+		LayerCount = 6
+		CreateFlags += {.CUBE_COMPATIBLE}
+	}
+
 	ImageCi := vk.ImageCreateInfo {
 		sType = .IMAGE_CREATE_INFO,
 		imageType = .D2,
@@ -950,11 +961,12 @@ CreateImage :: proc(Device : device, Desc : ^image_desc, InitialData : rawptr = 
 			depth = 1,
 		},
 		mipLevels = 1,
-		arrayLayers = 1,
+		arrayLayers = LayerCount,
 		format = Desc.Format,
 		tiling = .OPTIMAL,
 		initialLayout = .UNDEFINED,
 		usage = UsageFlags,
+		flags = CreateFlags,
 		samples = {._1},
 		sharingMode = .EXCLUSIVE,
 	}
@@ -983,20 +995,29 @@ CreateImage :: proc(Device : device, Desc : ^image_desc, InitialData : rawptr = 
 	ImageViewCi := vk.ImageViewCreateInfo {
 		sType = .IMAGE_VIEW_CREATE_INFO,
 		image = Image.Handle,
-		viewType = .D2,
 		format = Image.Format,
 		subresourceRange = {
 			aspectMask = {.COLOR},
 			levelCount = 1,
-			layerCount = 1,
+			layerCount = LayerCount,
 		},
+	}
+
+	if LayerCount == 1
+	{
+		ImageViewCi.viewType = .D2
+	}
+	else if LayerCount == 6
+	{
+		ImageViewCi.viewType = .CUBE
 	}
 
 	VK_CHECK(vk.CreateImageView(Device.Device, &ImageViewCi, nil, &Image.View))
 
 	if InitialData != nil
 	{
-		ImageSize := vk.DeviceSize(Desc.Width * Desc.Height * 4)
+		LayerSize := vk.DeviceSize(Desc.Width * Desc.Height * 4)
+		ImageSize := LayerSize * vk.DeviceSize(LayerCount)
 
 		StagingBufferDesc := buffer_desc {
 			Size = ImageSize,
@@ -1019,7 +1040,7 @@ CreateImage :: proc(Device : device, Desc : ^image_desc, InitialData : rawptr = 
 	return Image
 }
 
-TransitionImageLayout :: proc(Device : device, Image : image, OldLayout, NewLayout : vk.ImageLayout)
+TransitionImageLayout :: proc(Device : device, Image : image, OldLayout, NewLayout : vk.ImageLayout, LayerCount : u32 = 1)
 {
 	CommandBuffer := BeginCommandList(Device)
 
@@ -1035,7 +1056,7 @@ TransitionImageLayout :: proc(Device : device, Image : image, OldLayout, NewLayo
 		subresourceRange = {
 			aspectMask = {.COLOR},
 			levelCount = 1,
-			layerCount = 1,
+			layerCount = LayerCount,
 		},
 		srcAccessMask = {}, // TODO below
 		dstAccessMask = {}, // TODO below
@@ -1061,14 +1082,14 @@ TransitionImageLayout :: proc(Device : device, Image : image, OldLayout, NewLayo
 	SubmitCommandList(Device, CommandBuffer)
 }
 
-CopyBufferToImage :: proc(Device : device, Buffer : buffer, Image : image)
+CopyBufferToImage :: proc(Device : device, Buffer : buffer, Image : image, LayerCount : u32 = 1)
 {
 	CommandBuffer := BeginCommandList(Device)
 
 	Region := vk.BufferImageCopy {
 		imageSubresource = {
 			aspectMask = {.COLOR},
-			layerCount = 1,
+			layerCount = LayerCount,
 		},
 		imageExtent = {
 			width = Image.Width,
@@ -1323,5 +1344,41 @@ PresentFrame :: proc(Device : device, Swapchain : swapchain, CommandBuffer : vk.
 	vk.QueuePresentKHR(Device.PresentQueue, &PresentInfo)
 
 	Swapchain.FrameIndex = (Swapchain.FrameIndex + 1) % FRAMEBUFFER_COUNT
+}
+
+CreateCubemap :: proc(Device : device, Filename : cstring) -> image
+{
+	CubemapImage : image
+
+	TextureWidth, TextureHeight, NumChannels : i32
+
+	TextureData := stbi.load(Filename, &TextureWidth, &TextureHeight, &NumChannels, 4)
+
+	ByteSize := TextureWidth * TextureHeight * 4
+
+	CubemapData := cast(^u8)libc.malloc(uint(ByteSize * 6))
+	Ptr := CubemapData
+
+	for I := 0; I < 6; I += 1
+	{
+		libc.memcpy(Ptr, TextureData, uint(ByteSize))
+
+		Ptr = mem.ptr_offset(Ptr, ByteSize)
+	}
+
+	stbi.image_free(TextureData)
+
+	ImageDesc := image_desc {
+		Width = u32(TextureWidth),
+		Height = u32(TextureHeight),
+		Format = .R8G8B8A8_UNORM,
+		Usage = .DEFAULT,
+		BindFlags = {.SHADER_RESOURCE},
+		Cubemap = true,
+	}
+
+	CubemapImage = CreateImage(Device, &ImageDesc, CubemapData)
+
+	return CubemapImage
 }
 

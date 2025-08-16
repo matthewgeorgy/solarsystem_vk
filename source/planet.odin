@@ -62,6 +62,8 @@ CreatePlanet :: proc(Device : device,
 
 	Planet.Texture = CreateImage(Device, &TextureDesc, TextureData)
 
+	stbi.image_free(TextureData)
+
 	return Planet
 }
 
