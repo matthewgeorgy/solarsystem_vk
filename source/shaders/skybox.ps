@@ -1,0 +1,27 @@
+struct ps_input
+{
+	float4 Pos : SV_Position;
+	float3 TexCoord : TEXCOORD;
+};
+
+struct push_constants
+{
+	uint VertexBufferID;
+	uint TransformBufferID;
+	uint TextureID;
+	uint SamplerID;
+};
+
+[[vk::push_constant]] push_constants PushConstants;
+TextureCube CubemapTextures[] : register(t1, space0);
+SamplerState Samplers[] : register(s2, space0);
+
+float4
+main(ps_input Input) : SV_Target
+{
+	TextureCube Cubemap = CubemapTextures[PushConstants.TextureID];
+	SamplerState LinearSampler = Samplers[PushConstants.SamplerID];
+
+	return Cubemap.Sample(LinearSampler, Input.TexCoord);
+}
+

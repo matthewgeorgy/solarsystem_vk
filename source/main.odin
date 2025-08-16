@@ -4,11 +4,9 @@
 	- Instancing:
 		- Asteroid belt
 		- Saturn rings
-	- Cubemap skybox
 	- ImGui simulation controls
 	- Shaders:
 		- Sun
-		- Skybox
 		- Asteroid belt
 		- Saturn rings
 */
@@ -85,6 +83,8 @@ main :: proc()
 
 	PlanetVS := CreateShader(Device.Device, "build/planet_vs.cso")
 	PlanetFS := CreateShader(Device.Device, "build/planet_ps.cso")
+	SkyboxVS := CreateShader(Device.Device, "build/skybox_vs.cso")
+	SkyboxFS := CreateShader(Device.Device, "build/skybox_ps.cso")
 
 	///////////////////////////////////////////////////////////////////////////
 	// Vertex buffers
@@ -107,6 +107,66 @@ main :: proc()
 	SphereIndexBuffer := CreateBuffer(Device, &IndexBufferDesc, &SphereIndices[0])
 
 	///////////////////////////////////////////////////////////////////////////
+	// Skybox & cubemap
+	
+	SkyboxTexture := CreateCubemap(Device, "assets/space3.jpg")
+
+	SkyboxVertices := [?]f32 {
+        -1000.0, -1000.0, -1000.0,
+        -1000.0,  1000.0, -1000.0,
+         1000.0, -1000.0, -1000.0,
+         1000.0,  1000.0, -1000.0,
+         1000.0, -1000.0,  1000.0,
+         1000.0,  1000.0,  1000.0,
+        -1000.0, -1000.0,  1000.0,
+        -1000.0,  1000.0,  1000.0,
+    }
+
+	SkyboxIndices := [?]u32 {
+        0, 1, 2,
+        2, 1, 3,
+        2, 3, 4, 
+        4, 3, 5,
+        4, 5, 6,
+        6, 5, 7,
+        6, 7, 0,
+        0, 7, 1,
+        6, 0, 2,
+        2, 4, 6,
+        7, 5, 3,
+        7, 3, 1
+    };
+
+	SkyboxVertexBufferDesc := buffer_desc {
+		Size = size_of(SkyboxVertices),
+		Usage = .DEFAULT,
+		BindFlags = {.VERTEX_BUFFER, .SHADER_RESOURCE},
+	}
+
+	SkyboxIndexBufferDesc := buffer_desc {
+		Size = size_of(SkyboxIndices),
+		Usage = .DEFAULT,
+		BindFlags = {.INDEX_BUFFER},
+	}
+
+	SkyboxVertexBuffer := CreateBuffer(Device, &SkyboxVertexBufferDesc, &SkyboxVertices[0])
+	SkyboxIndexBuffer := CreateBuffer(Device, &SkyboxIndexBufferDesc, &SkyboxIndices[0])
+
+	SkyboxTransform : transform
+	SkyboxTransformBuffers : [FRAMEBUFFER_COUNT]buffer
+
+	{
+		Desc := buffer_desc {
+			Size = size_of(transform),
+			Usage = .UPLOAD,
+			BindFlags = {.SHADER_RESOURCE},
+		}
+
+		SkyboxTransformBuffers[0] = CreateBuffer(Device, &Desc)
+		SkyboxTransformBuffers[1] = CreateBuffer(Device, &Desc)
+	}
+
+	///////////////////////////////////////////////////////////////////////////
 	// Sampler
 
 	SamplerDesc := sampler_desc{
@@ -126,7 +186,12 @@ main :: proc()
 		DepthFormat = Swapchain.DepthFormat,
 	}
 
-	Pipeline := CreatePipeline(Device, &PipelineDesc)
+	PlanetPipeline := CreatePipeline(Device, &PipelineDesc)
+
+	PipelineDesc.VS = SkyboxVS
+	PipelineDesc.FS = SkyboxFS
+
+	SkyboxPipeline := CreatePipeline(Device, &PipelineDesc)
 
 	///////////////////////////////////////////////////////////////////////////
 	// ImGui
@@ -255,13 +320,32 @@ main :: proc()
 		VK_CHECK(vk.BeginCommandBuffer(CommandBuffer, &CommandBeginInfo))
 			vk.CmdPipelineBarrier(CommandBuffer, {.TOP_OF_PIPE}, {.COLOR_ATTACHMENT_OUTPUT}, {}, 0, nil, 0, nil, 1, &WriteBarrier)
 			vk.CmdBeginRendering(CommandBuffer, &RenderingInfo)
-			vk.CmdBindPipeline(CommandBuffer, .GRAPHICS, Pipeline.Handle)
+			vk.CmdBindPipeline(CommandBuffer, .GRAPHICS, PlanetPipeline.Handle)
 			vk.CmdSetViewport(CommandBuffer, 0, 1, &Viewport)
 			vk.CmdSetScissor(CommandBuffer, 0, 1, &Scissor)
-			vk.CmdBindDescriptorSets(CommandBuffer, .GRAPHICS, Pipeline.Layout, 0, 1, &Device.GlobalDescriptorSet.Handle, 0, nil)
+			vk.CmdBindDescriptorSets(CommandBuffer, .GRAPHICS, PlanetPipeline.Layout, 0, 1, &Device.GlobalDescriptorSet.Handle, 0, nil)
 
 			UpdatePlanets(Planets[:], FrameIndex, Time)
-			RenderPlanets(CommandBuffer, SphereVertexBuffer, SphereIndexBuffer, FrameIndex, Planets[:], Pipeline)
+			RenderPlanets(CommandBuffer, SphereVertexBuffer, SphereIndexBuffer, FrameIndex, Planets[:], PlanetPipeline)
+
+			SkyboxTransform.View = Mat4LookAtRH(gCamera.Pos, gCamera.Pos + gCamera.Front, gCamera.Up)
+			SkyboxTransform.Proj = Mat4PerspectiveRH(45.0, f32(SCR_WIDTH) / f32(SCR_HEIGHT), 0.1, 1000.0)
+			SkyboxTransform.View[0, 3] = 0
+			SkyboxTransform.View[1, 3] = 0
+			SkyboxTransform.View[2, 3] = 0
+			libc.memcpy(SkyboxTransformBuffers[FrameIndex].Data, &SkyboxTransform, size_of(transform))
+
+			SkyboxPushConstant := push_constant {
+				VertexBufferID = SkyboxVertexBuffer.BindlessID,
+				TransformBufferID = SkyboxTransformBuffers[FrameIndex].BindlessID,
+				TextureID = SkyboxTexture.BindlessID,
+				SamplerID = LinearSampler.BindlessID,
+			}
+
+			vk.CmdBindPipeline(CommandBuffer, .GRAPHICS, SkyboxPipeline.Handle)
+			vk.CmdPushConstants(CommandBuffer, SkyboxPipeline.Layout, SkyboxPipeline.PushConstantRange.stageFlags, 0, size_of(push_constant), &SkyboxPushConstant)
+			vk.CmdBindIndexBuffer(CommandBuffer, SkyboxIndexBuffer.Handle, 0, .UINT32)
+			vk.CmdDrawIndexed(CommandBuffer, 36, 1, 0, 0, 0)
 
 			ImGui_Render(CommandBuffer)
 

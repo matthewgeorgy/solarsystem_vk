@@ -1026,9 +1026,9 @@ CreateImage :: proc(Device : device, Desc : ^image_desc, InitialData : rawptr = 
 
 		StagingBuffer := CreateBuffer(Device, &StagingBufferDesc, InitialData)
 
-		TransitionImageLayout(Device, Image, .UNDEFINED, .TRANSFER_DST_OPTIMAL)
-		CopyBufferToImage(Device, StagingBuffer, Image)
-		TransitionImageLayout(Device, Image, .TRANSFER_DST_OPTIMAL, .SHADER_READ_ONLY_OPTIMAL)
+		TransitionImageLayout(Device, Image, .UNDEFINED, .TRANSFER_DST_OPTIMAL, LayerCount)
+		CopyBufferToImage(Device, StagingBuffer, Image, LayerCount)
+		TransitionImageLayout(Device, Image, .TRANSFER_DST_OPTIMAL, .SHADER_READ_ONLY_OPTIMAL, LayerCount)
 
 		vk.FreeMemory(Device.Device, StagingBuffer.Memory, nil)
 		vk.DestroyBuffer(Device.Device, StagingBuffer.Handle, nil)
