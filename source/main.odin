@@ -153,20 +153,6 @@ main :: proc()
 	SkyboxVertexBuffer := CreateBuffer(Device, &SkyboxVertexBufferDesc, &SkyboxVertices[0])
 	SkyboxIndexBuffer := CreateBuffer(Device, &SkyboxIndexBufferDesc, &SkyboxIndices[0])
 
-	SkyboxTransform : transform
-	SkyboxTransformBuffers : [FRAMEBUFFER_COUNT]buffer
-
-	{
-		Desc := buffer_desc {
-			Size = size_of(transform),
-			Usage = .UPLOAD,
-			BindFlags = {.SHADER_RESOURCE},
-		}
-
-		SkyboxTransformBuffers[0] = CreateBuffer(Device, &Desc)
-		SkyboxTransformBuffers[1] = CreateBuffer(Device, &Desc)
-	}
-
 	///////////////////////////////////////////////////////////////////////////
 	// Sampler
 

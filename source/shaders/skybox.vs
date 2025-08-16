@@ -9,11 +9,6 @@ struct vertex
 	float3 Pos;
 };
 
-struct transform
-{
-	float4x4 World, View, Proj;
-};
-
 struct push_constants
 {
 	float4x4 ViewProj;
@@ -25,7 +20,6 @@ struct push_constants
 
 [[vk::push_constant]] push_constants PushConstants;
 StructuredBuffer<vertex> VertexBuffers[] : register(t0, space0);
-StructuredBuffer<transform> TransformBuffers[] : register(t0, space0);
 
 ps_input
 main(uint VertexID : SV_VertexID)

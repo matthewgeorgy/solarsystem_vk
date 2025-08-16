@@ -15,7 +15,7 @@ struct vertex
 
 struct transform
 {
-	float4x4 World, View, Proj;
+	float4x4 World;
 };
 
 struct push_constants
@@ -43,8 +43,6 @@ main(uint VertexID : SV_VertexID)
 	transform Transform = TransformBuffers[PushConstants.TransformBufferID][0];
 
 	Output.Pos = mul(Transform.World, float4(Input.Pos, 1));
-	/* Output.Pos = mul(Transform.View, Output.Pos); */
-	/* Output.Pos = mul(Transform.Proj, Output.Pos); */
 	Output.Pos = mul(PushConstants.ViewProj, Output.Pos);
 
 	Output.TexCoord = Input.TexCoord;

@@ -38,7 +38,7 @@ CreatePlanet :: proc(Device : device,
 	Planet.TiltAxis = ComputeTiltAxis(-Planet.TiltAngle)
 
 	TransformBufferDesc := buffer_desc {
-		Size = size_of(transform),
+		Size = size_of(m4),
 		Usage = .UPLOAD,
 		BindFlags = {.SHADER_RESOURCE},
 	}
@@ -82,7 +82,7 @@ UpdatePlanets :: proc(Planets : []planet, FrameIndex : u32, Time : f32)
 {
 	for &Planet in Planets
 	{
-		Transform : transform
+		World : m4
 
 		Planet.OrbitalPos.x = Planet.Distance * Sin(Planet.OrbitalPeriod * Time)
 		Planet.OrbitalPos.z = 0.8 * Planet.Distance * Cos(Planet.OrbitalPeriod * Time)
@@ -99,19 +99,14 @@ UpdatePlanets :: proc(Planets : []planet, FrameIndex : u32, Time : f32)
 		// the former need to get lighting. Will strip this out eventually.
 		if Planet.Distance != 0
 		{
-			Transform.World = Translate * Scale * Spin * Tilt * Align
+			World = Translate * Scale * Spin * Tilt * Align
 		}
 		else
 		{
-			Transform.World = Align * Translate * Scale
+			World = Align * Translate * Scale
 		}
 
-		Transform.View = Mat4LookAtRH(gCamera.Pos, gCamera.Pos + gCamera.Front, gCamera.Up)
-		Transform.Proj = Mat4PerspectiveRH(45.0, f32(SCR_WIDTH) / f32(SCR_HEIGHT), 0.1, 1000.0)
-
-		Blah := Transform.Proj * Transform.View
-
-		libc.memcpy(Planet.TransformBuffers[FrameIndex].Data, &Transform, size_of(transform))
+		libc.memcpy(Planet.TransformBuffers[FrameIndex].Data, &World, size_of(m4))
 	}
 }
 
