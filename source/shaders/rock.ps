@@ -8,8 +8,11 @@ struct ps_input
 struct push_constants
 {
 	float4x4 ViewProj;
+	float4 BaseTranslation;
+	float4 RockColor;
 	uint VertexBufferID;
-	uint TransformBufferID;
+	uint InstanceTransformBufferID;
+	uint PlanetTransformBufferID;
 };
 
 [[vk::push_constant]] push_constants PushConstants;
@@ -18,7 +21,7 @@ float4
 main(ps_input Input) : SV_Target
 {
 	// Light params
-	float3 ObjectColor = float3(0.55, 0.55, 0.55);
+	float3 ObjectColor = PushConstants.RockColor.xyz;
 	float3 LightPos = float3(0, 0, 0);
 	float3 LightColor = float3(1, 1, 1);
 

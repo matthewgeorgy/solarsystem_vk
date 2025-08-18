@@ -1,11 +1,8 @@
 /*
 	TODO(matthew):
-	- Instancing:
-		- Saturn rings
 	- ImGui simulation controls
 	- Shaders:
-		- Sun
-		- Saturn rings
+		- Sun (skip lighting computation)
 */
 
 package main
@@ -37,7 +34,7 @@ gCamera := camera {
 	Pos = v3{2, 0, 2},
 	Front = v3{0, 0, -1},
 	Up = v3{0, 1, 0},
-	Speed = 0.05,
+	Speed = 0.85,
 	MouseSens = 0.1,
 }
 
@@ -57,6 +54,8 @@ rock_push_constant :: struct
 	ViewProj : m4,
 	BaseTranslation : v3,
 	_Pad0 : f32,
+	RockColor : v3,
+	_Pad1 : f32,
 	VertexBufferID : u32,
 	InstanceTransformBufferID : u32,
 	PlanetTransformBufferID : u32,
@@ -179,7 +178,7 @@ main :: proc()
 	// Asteroid belt
 
 	ASTEROID_BELT_COUNT :: 3000
-	SATURN_ROCK_COUNT :: 3000
+	SATURN_ROCK_COUNT :: 64000
 
 	AsteroidBeltMatrixBuffer : buffer
 	SaturnRingMatrixBuffer : buffer
@@ -390,6 +389,8 @@ main :: proc()
 				InstanceTransformBufferID = AsteroidBeltMatrixBuffer.BindlessID,
 				PlanetTransformBufferID = Planets[SUN_INDEX].TransformBuffers[FrameIndex].BindlessID,
 				ViewProj = Proj * View,
+				BaseTranslation = v3{},
+				RockColor = v3{0.55, 0.55, 0.55},
 			}
 
 			vk.CmdBindPipeline(CommandBuffer, .GRAPHICS, RockPipeline.Handle)
@@ -400,6 +401,7 @@ main :: proc()
 			RockPushConstant.BaseTranslation = GetPlanetPos(Planets[:], SATURN_INDEX)
 			RockPushConstant.InstanceTransformBufferID = SaturnRingMatrixBuffer.BindlessID
 			RockPushConstant.PlanetTransformBufferID = Planets[SATURN_INDEX].TransformBuffers[FrameIndex].BindlessID
+			RockPushConstant.RockColor = v3{0.49, 0.46, 0.36}
 			vk.CmdBindPipeline(CommandBuffer, .GRAPHICS, RockPipeline.Handle)
 			vk.CmdPushConstants(CommandBuffer, RockPipeline.Layout, RockPipeline.PushConstantRange.stageFlags, 0, size_of(rock_push_constant), &RockPushConstant)
 			vk.CmdDraw(CommandBuffer, cast(u32)len(RockMesh.Vertices), SATURN_ROCK_COUNT, 0, 0)

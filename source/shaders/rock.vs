@@ -25,6 +25,7 @@ struct push_constants
 {
 	float4x4 ViewProj;
 	float4 BaseTranslation;
+	float4 RockColor;
 	uint VertexBufferID;
 	uint InstanceTransformBufferID;
 	uint PlanetTransformBufferID;
