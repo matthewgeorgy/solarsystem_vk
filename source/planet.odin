@@ -130,6 +130,11 @@ RenderPlanets :: proc(CommandBuffer : vk.CommandBuffer, VertexBuffer, IndexBuffe
 	}
 }
 
+GetPlanetPos :: proc(Planets : []planet, Index : uint) -> v3
+{
+	return Planets[Index].OrbitalPos
+}
+
 SUN_DATA :: planet_data{0, 0, 20, 0, 0}
 MERCURY_DATA :: planet_data{30, 1, 1, 0.0171, 0}
 VENUS_DATA :: planet_data{42, 0.39, 2.85, 0.0041, -177.4}
@@ -140,4 +145,15 @@ SATURN_DATA :: planet_data{165, 0.0082, 9.0, 2.2479, -26.7}
 URANUS_DATA :: planet_data{195, 0.0029, 4, 1.3936, -97.8}
 NEPTUNE_DATA :: planet_data{209.0, 0.0015, 3.88, 0.6666, -28.3}
 PLUTO_DATA :: planet_data{218, 0.00097, 0.19, 0.1569, -122.5}
+
+SUN_INDEX 		:: 0
+MERCURY_INDEX	:: 1
+VENUS_INDEX 	:: 2
+EARTH_INDEX 	:: 3
+MARS_INDEX 		:: 4
+JUPITER_INDEX 	:: 5
+SATURN_INDEX 	:: 6
+URANUS_INDEX 	:: 7
+NEPTUNE_INDEX 	:: 8
+PLUTO_INDEX 	:: 9
 

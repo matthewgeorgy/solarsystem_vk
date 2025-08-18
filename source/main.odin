@@ -55,6 +55,8 @@ push_constant :: struct
 rock_push_constant :: struct
 {
 	ViewProj : m4,
+	BaseTranslation : v3,
+	_Pad0 : f32,
 	VertexBufferID : u32,
 	TransformBufferID : u32,
 }
@@ -176,44 +178,17 @@ main :: proc()
 	// Asteroid belt
 
 	ASTEROID_BELT_COUNT :: 3000
+	SATURN_ROCK_COUNT :: 3000
 
-	AsteroidBeltMatrices := make([]m4, ASTEROID_BELT_COUNT)
 	AsteroidBeltMatrixBuffer : buffer
+	SaturnRingMatrixBuffer : buffer
 
 	libc.srand(cast(u32)glfw.GetTime())
 	Radius : f32 = 77.5
 	Offset : f32 = 2.5
-	Disp : f32
 
-	for I := 0; I < ASTEROID_BELT_COUNT; I += 1
-	{
-		WorldMatrix : m4
-
-		// Translation
-		Angle := f32(I) / f32(ASTEROID_BELT_COUNT) * 360.0
-		Disp = f32(libc.rand() % i32(2 * Offset * 100)) / 100.0 - Offset
-		MatX := Sin(Angle) * Radius + Disp
-
-		Disp = f32(libc.rand() % i32(2 * Offset * 100)) / 100.0 - Offset
-		MatY := Disp * 0.4
-
-		Disp = f32(libc.rand() % i32(2 * Offset * 100)) / 100.0 - Offset
-		MatZ := Cos(Angle) * Radius + Disp
-
-		Translate := Mat4Translate(v3{MatX, MatY, MatZ})
-
-		// Scale
-		ScaleValue := f32(libc.rand() % 20) / 100.0
-		Scale := Mat4Scale(ScaleValue)
-
-		// Rotation
-		RotationAngle := f32(libc.rand() % 360)
-		Rotate := Mat4Rotate(RotationAngle, v3{0.4, 0.6, 0.8})
-
-		WorldMatrix = Translate * Scale * Rotate
-
-		AsteroidBeltMatrices[I] = WorldMatrix
-	}
+	AsteroidBeltMatrices := GenerateRingMatrices(Radius, Offset, ASTEROID_BELT_COUNT)
+	SaturnRingMatrices := GenerateRingMatrices(13.5, 2.75, SATURN_ROCK_COUNT)
 
 	{
 		Desc := buffer_desc {
@@ -224,6 +199,17 @@ main :: proc()
 
 		AsteroidBeltMatrixBuffer = CreateBuffer(Device, &Desc, &AsteroidBeltMatrices[0])
 	}
+
+	{
+		Desc := buffer_desc {
+			Size = size_of(m4) * SATURN_ROCK_COUNT,
+			Usage = .DEFAULT,
+			BindFlags = {.VERTEX_BUFFER, .SHADER_RESOURCE},
+		}
+
+		SaturnRingMatrixBuffer = CreateBuffer(Device, &Desc, &SaturnRingMatrices[0])
+	}
+
 
 	///////////////////////////////////////////////////////////////////////////
 	// Sampler
@@ -397,7 +383,7 @@ main :: proc()
 			UpdatePlanets(Planets[:], FrameIndex, Time)
 			RenderPlanets(CommandBuffer, SphereVertexBuffer, SphereIndexBuffer, FrameIndex, Planets[:], PlanetPipeline, Proj * View)
 
-			// Rocks
+			// Asteroid belt
 			RockPushConstant := rock_push_constant {
 				VertexBufferID = RockVertexBuffer.BindlessID,
 				TransformBufferID = AsteroidBeltMatrixBuffer.BindlessID,
@@ -407,6 +393,13 @@ main :: proc()
 			vk.CmdBindPipeline(CommandBuffer, .GRAPHICS, RockPipeline.Handle)
 			vk.CmdPushConstants(CommandBuffer, RockPipeline.Layout, RockPipeline.PushConstantRange.stageFlags, 0, size_of(rock_push_constant), &RockPushConstant)
 			vk.CmdDraw(CommandBuffer, cast(u32)len(RockMesh.Vertices), ASTEROID_BELT_COUNT, 0, 0)
+
+			// Saturn rings
+			RockPushConstant.BaseTranslation = GetPlanetPos(Planets[:], SATURN_INDEX)
+			RockPushConstant.TransformBufferID = SaturnRingMatrixBuffer.BindlessID
+			vk.CmdBindPipeline(CommandBuffer, .GRAPHICS, RockPipeline.Handle)
+			vk.CmdPushConstants(CommandBuffer, RockPipeline.Layout, RockPipeline.PushConstantRange.stageFlags, 0, size_of(rock_push_constant), &RockPushConstant)
+			vk.CmdDraw(CommandBuffer, cast(u32)len(RockMesh.Vertices), SATURN_ROCK_COUNT, 0, 0)
 
 			// Skybox
 			View[0, 3] = 0
@@ -596,5 +589,38 @@ GenerateSphereData :: proc() -> ([dynamic]f32, [dynamic]u32)
     }
 
 	return Vertices, Indices
+}
+
+GenerateRingMatrices :: proc(Radius, Offset: f32, Count : int) -> []m4
+{
+	Matrices := make([]m4, Count)
+
+	for I := 0; I < Count; I += 1
+	{
+		// Translation
+		Angle := f32(I) / f32(Count) * 360.0
+		Disp := f32(libc.rand() % i32(2 * Offset * 100)) / 100.0 - Offset
+		MatX := Sin(Angle) * Radius + Disp
+
+		Disp = f32(libc.rand() % i32(2 * Offset * 100)) / 100.0 - Offset
+		MatY := Disp * 0.4
+
+		Disp = f32(libc.rand() % i32(2 * Offset * 100)) / 100.0 - Offset
+		MatZ := Cos(Angle) * Radius + Disp
+
+		Translate := Mat4Translate(v3{MatX, MatY, MatZ})
+
+		// Scale
+		ScaleValue := f32(libc.rand() % 20) / 100.0
+		Scale := Mat4Scale(ScaleValue)
+
+		// Rotation
+		RotationAngle := f32(libc.rand() % 360)
+		Rotate := Mat4Rotate(RotationAngle, v3{0.4, 0.6, 0.8})
+
+		Matrices[I] = Translate * Scale * Rotate
+	}
+
+	return Matrices
 }
 

@@ -19,6 +19,7 @@ struct transform
 struct push_constants
 {
 	float4x4 ViewProj;
+	float4 BaseTranslation;
 	uint VertexBufferID;
 	uint TransformBufferID;
 };
@@ -38,7 +39,15 @@ main(uint VertexID : SV_VertexID,
 	vertex Input = VertexBuffers[PushConstants.VertexBufferID][VertexID];
 	transform Transform = TransformBuffers[PushConstants.TransformBufferID][InstanceID];
 
+	float4x4 Translation = {
+		1, 0, 0, PushConstants.BaseTranslation.x,
+		0, 1, 0, PushConstants.BaseTranslation.y,
+		0, 0, 1, PushConstants.BaseTranslation.z,
+		0, 0, 0, 1,
+	};
+
 	Output.Pos = mul(Transform.World, float4(Input.Pos, 1));
+	Output.Pos = mul(Translation, Output.Pos);
 	Output.Pos = mul(PushConstants.ViewProj, Output.Pos);
 
 	Output.FragPos = mul(Transform.World, float4(Input.Pos, 1)).xyz;
