@@ -13,9 +13,9 @@ struct vertex
 	float3 Normal;
 };
 
-struct transform
+struct planet_transform
 {
-	float4x4 World;
+	float4x4 Scale, Align, Tilt, Translate, Spin;
 };
 
 struct push_constants
@@ -32,7 +32,7 @@ float4x4 Inverse(float4x4 Mat);
 
 [[vk::push_constant]] push_constants PushConstants;
 StructuredBuffer<vertex> VertexBuffers[] : register(t0, space0);
-StructuredBuffer<transform> TransformBuffers[] : register(t0, space0);
+StructuredBuffer<planet_transform> TransformBuffers[] : register(t0, space0);
 
 ps_input
 main(uint VertexID : SV_VertexID)
@@ -40,16 +40,21 @@ main(uint VertexID : SV_VertexID)
 	ps_input Output;
 
 	vertex Input = VertexBuffers[PushConstants.VertexBufferID][VertexID];
-	transform Transform = TransformBuffers[PushConstants.TransformBufferID][0];
+	planet_transform Transform = TransformBuffers[PushConstants.TransformBufferID][0];
 
-	Output.Pos = mul(Transform.World, float4(Input.Pos, 1));
+	float4x4 World = mul(Transform.Translate,
+					 mul(Transform.Scale,
+					 mul(Transform.Spin,
+					 mul(Transform.Tilt, Transform.Align))));
+
+	Output.Pos = mul(World, float4(Input.Pos, 1));
 	Output.Pos = mul(PushConstants.ViewProj, Output.Pos);
 
 	Output.TexCoord = Input.TexCoord;
 
-	Output.FragPos = mul(Transform.World, float4(Input.Pos, 1)).xyz;
+	Output.FragPos = mul(World, float4(Input.Pos, 1)).xyz;
 
-	float4x4 InvTranspose = transpose(Inverse(Transform.World));
+	float4x4 InvTranspose = transpose(Inverse(World));
 	float3x3 InvTranspose_3x3 = {
 		InvTranspose._m00, InvTranspose._m01, InvTranspose._m02,
 		InvTranspose._m10, InvTranspose._m11, InvTranspose._m12,

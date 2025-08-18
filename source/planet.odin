@@ -28,6 +28,15 @@ planet :: struct
 	Texture : image,
 }
 
+planet_transform :: struct
+{
+	Scale : m4,
+	Align : m4,
+	Tilt : m4,
+	Translate : m4,
+	Spin : m4,
+}
+
 CreatePlanet :: proc(Device : device,
 					 TexturePath : cstring,
 					 PlanetData : planet_data) -> planet
@@ -38,7 +47,7 @@ CreatePlanet :: proc(Device : device,
 	Planet.TiltAxis = ComputeTiltAxis(-Planet.TiltAngle)
 
 	TransformBufferDesc := buffer_desc {
-		Size = size_of(m4),
+		Size = size_of(planet_transform),
 		Usage = .UPLOAD,
 		BindFlags = {.SHADER_RESOURCE},
 	}
@@ -82,31 +91,19 @@ UpdatePlanets :: proc(Planets : []planet, FrameIndex : u32, Time : f32)
 {
 	for &Planet in Planets
 	{
-		World : m4
+		Transform : planet_transform
 
 		Planet.OrbitalPos.x = Planet.Distance * Sin(Planet.OrbitalPeriod * Time)
 		Planet.OrbitalPos.z = 0.8 * Planet.Distance * Cos(Planet.OrbitalPeriod * Time)
 		Planet.RotationAngle += 0.1 * Planet.RotationSpeed
 
-		Scale := Mat4Scale(Planet.Radius)
-		Align := Mat4Rotate(-90, v3{1, 0, 0})
-		Tilt := Mat4Rotate(Planet.TiltAngle, v3{0, 0, 1})
-		Translate := Mat4Translate(Planet.OrbitalPos)
-		Spin := Mat4Rotate(Planet.RotationAngle, Planet.TiltAxis)
+		Transform.Scale = Mat4Scale(Planet.Radius)
+		Transform.Align = Mat4Rotate(-90, v3{1, 0, 0})
+		Transform.Tilt = Mat4Rotate(Planet.TiltAngle, v3{0, 0, 1})
+		Transform.Translate = Mat4Translate(Planet.OrbitalPos)
+		Transform.Spin = Mat4Rotate(Planet.RotationAngle, Planet.TiltAxis)
 
-		// TODO(matthew:) This is kinda sucky, gonna have to do separate shaders
-		// for the planets and sun, since the latter is a light source, whereas
-		// the former need to get lighting. Will strip this out eventually.
-		if Planet.Distance != 0
-		{
-			World = Translate * Scale * Spin * Tilt * Align
-		}
-		else
-		{
-			World = Align * Translate * Scale
-		}
-
-		libc.memcpy(Planet.TransformBuffers[FrameIndex].Data, &World, size_of(m4))
+		libc.memcpy(Planet.TransformBuffers[FrameIndex].Data, &Transform, size_of(planet_transform))
 	}
 }
 
