@@ -11,7 +11,12 @@ struct vertex
 	float3 Normal;
 };
 
-struct transform
+struct planet_transform
+{
+	float4x4 Scale, Align, Tilt, Translate, Spin;
+};
+
+struct instance_transform
 {
 	float4x4 World;
 };
@@ -21,14 +26,16 @@ struct push_constants
 	float4x4 ViewProj;
 	float4 BaseTranslation;
 	uint VertexBufferID;
-	uint TransformBufferID;
+	uint InstanceTransformBufferID;
+	uint PlanetTransformBufferID;
 };
 
 float4x4 Inverse(float4x4 Mat);
 
 [[vk::push_constant]] push_constants PushConstants;
 StructuredBuffer<vertex> VertexBuffers[] : register(t0, space0);
-StructuredBuffer<transform> TransformBuffers[] : register(t0, space0);
+StructuredBuffer<instance_transform> InstanceTransformBuffers[] : register(t0, space0);
+StructuredBuffer<planet_transform> PlanetTransformBuffers[] : register(t0, space0);
 
 ps_input
 main(uint VertexID : SV_VertexID,
@@ -37,22 +44,24 @@ main(uint VertexID : SV_VertexID,
 	ps_input Output;
 
 	vertex Input = VertexBuffers[PushConstants.VertexBufferID][VertexID];
-	transform Transform = TransformBuffers[PushConstants.TransformBufferID][InstanceID];
+	instance_transform InstanceTransform = InstanceTransformBuffers[PushConstants.InstanceTransformBufferID][InstanceID];
+	planet_transform PlanetTransform = PlanetTransformBuffers[PushConstants.PlanetTransformBufferID][0];
 
-	float4x4 Translation = {
+	float4x4 Translate = {
 		1, 0, 0, PushConstants.BaseTranslation.x,
 		0, 1, 0, PushConstants.BaseTranslation.y,
 		0, 0, 1, PushConstants.BaseTranslation.z,
 		0, 0, 0, 1,
 	};
 
-	Output.Pos = mul(Transform.World, float4(Input.Pos, 1));
-	Output.Pos = mul(Translation, Output.Pos);
+	float4x4 World = mul(PlanetTransform.Translate, mul(PlanetTransform.Spin, mul(PlanetTransform.Tilt, InstanceTransform.World)));
+
+	Output.Pos = mul(World, float4(Input.Pos, 1));
 	Output.Pos = mul(PushConstants.ViewProj, Output.Pos);
 
-	Output.FragPos = mul(Transform.World, float4(Input.Pos, 1)).xyz;
+	Output.FragPos = mul(World, float4(Input.Pos, 1)).xyz;
 
-	float4x4 InvTranspose = transpose(Inverse(Transform.World));
+	float4x4 InvTranspose = transpose(Inverse(World));
 	float3x3 InvTranspose_3x3 = {
 		InvTranspose._m00, InvTranspose._m01, InvTranspose._m02,
 		InvTranspose._m10, InvTranspose._m11, InvTranspose._m12,

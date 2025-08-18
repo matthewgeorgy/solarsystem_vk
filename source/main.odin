@@ -58,7 +58,8 @@ rock_push_constant :: struct
 	BaseTranslation : v3,
 	_Pad0 : f32,
 	VertexBufferID : u32,
-	TransformBufferID : u32,
+	InstanceTransformBufferID : u32,
+	PlanetTransformBufferID : u32,
 }
 
 main :: proc()
@@ -187,8 +188,8 @@ main :: proc()
 	Radius : f32 = 77.5
 	Offset : f32 = 2.5
 
-	AsteroidBeltMatrices := GenerateRingMatrices(Radius, Offset, ASTEROID_BELT_COUNT)
-	SaturnRingMatrices := GenerateRingMatrices(13.5, 2.75, SATURN_ROCK_COUNT)
+	AsteroidBeltMatrices := GenerateRingMatrices(77.5, 2.5, 20, 100.0, ASTEROID_BELT_COUNT)
+	SaturnRingMatrices := GenerateRingMatrices(13.5, 2.75, 10, 250.0, SATURN_ROCK_COUNT)
 
 	{
 		Desc := buffer_desc {
@@ -386,7 +387,8 @@ main :: proc()
 			// Asteroid belt
 			RockPushConstant := rock_push_constant {
 				VertexBufferID = RockVertexBuffer.BindlessID,
-				TransformBufferID = AsteroidBeltMatrixBuffer.BindlessID,
+				InstanceTransformBufferID = AsteroidBeltMatrixBuffer.BindlessID,
+				PlanetTransformBufferID = Planets[SUN_INDEX].TransformBuffers[FrameIndex].BindlessID,
 				ViewProj = Proj * View,
 			}
 
@@ -396,7 +398,8 @@ main :: proc()
 
 			// Saturn rings
 			RockPushConstant.BaseTranslation = GetPlanetPos(Planets[:], SATURN_INDEX)
-			RockPushConstant.TransformBufferID = SaturnRingMatrixBuffer.BindlessID
+			RockPushConstant.InstanceTransformBufferID = SaturnRingMatrixBuffer.BindlessID
+			RockPushConstant.PlanetTransformBufferID = Planets[SATURN_INDEX].TransformBuffers[FrameIndex].BindlessID
 			vk.CmdBindPipeline(CommandBuffer, .GRAPHICS, RockPipeline.Handle)
 			vk.CmdPushConstants(CommandBuffer, RockPipeline.Layout, RockPipeline.PushConstantRange.stageFlags, 0, size_of(rock_push_constant), &RockPushConstant)
 			vk.CmdDraw(CommandBuffer, cast(u32)len(RockMesh.Vertices), SATURN_ROCK_COUNT, 0, 0)
@@ -591,7 +594,7 @@ GenerateSphereData :: proc() -> ([dynamic]f32, [dynamic]u32)
 	return Vertices, Indices
 }
 
-GenerateRingMatrices :: proc(Radius, Offset: f32, Count : int) -> []m4
+GenerateRingMatrices :: proc(Radius, Offset: f32, ScaleMod : i32, ScaleDivisor : f32, Count : int) -> []m4
 {
 	Matrices := make([]m4, Count)
 
@@ -611,7 +614,7 @@ GenerateRingMatrices :: proc(Radius, Offset: f32, Count : int) -> []m4
 		Translate := Mat4Translate(v3{MatX, MatY, MatZ})
 
 		// Scale
-		ScaleValue := f32(libc.rand() % 20) / 100.0
+		ScaleValue := f32(libc.rand() % ScaleMod) / ScaleDivisor
 		Scale := Mat4Scale(ScaleValue)
 
 		// Rotation
