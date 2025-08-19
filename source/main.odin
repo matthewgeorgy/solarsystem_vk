@@ -293,6 +293,21 @@ main :: proc()
 	}
 
 	///////////////////////////////////////////////////////////////////////////
+	// Timers
+
+	StartTime, EndTime, Frequency : win32.LARGE_INTEGER
+	UpdateTitle : win32.LARGE_INTEGER
+	TicksPerMillisecond : f32
+	FrameCount : u32
+	WindowTitle : [256]u8
+
+	win32.QueryPerformanceFrequency(&Frequency)
+	win32.QueryPerformanceCounter(&StartTime)
+
+	UpdateTitle = StartTime + Frequency / 2
+	TicksPerMillisecond = f32(Frequency) / 1000.0
+
+	///////////////////////////////////////////////////////////////////////////
 	// Main loop
 
 	View, Proj : m4
@@ -462,6 +477,26 @@ main :: proc()
 			vk.CmdEndRendering(CommandBuffer)
 			vk.CmdPipelineBarrier(CommandBuffer, {.COLOR_ATTACHMENT_OUTPUT}, {.BOTTOM_OF_PIPE}, {}, 0, nil, 0, nil, 1, &ReadBarrier)
 		VK_CHECK(vk.EndCommandBuffer(CommandBuffer))
+
+		// FPS
+		FrameCount += 1
+		EndTime : win32.LARGE_INTEGER
+		win32.QueryPerformanceCounter(&EndTime)
+
+		if EndTime >= UpdateTitle
+		{
+			TotalTime := EndTime - StartTime
+
+			UpdateTitle = EndTime + Frequency / 2
+			StartTime = EndTime
+
+			MillisecondsPerFrame : f32 = f32(TotalTime) / (f32(FrameCount) * TicksPerMillisecond)
+			FrameCount = 0
+
+			libc.snprintf(&WindowTitle[0], len(WindowTitle), "SolarSystem --- %f ms / frame", MillisecondsPerFrame)
+			
+			glfw.SetWindowTitle(Window, cstring(&WindowTitle[0]))
+		}
 
 		PresentFrame(Device, Swapchain, CommandBuffer)
 	}
