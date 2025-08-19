@@ -22,6 +22,7 @@ planet :: struct
 	// Updated per frame
 	OrbitalPos : v3,
 	RotationAngle : f32,
+	ShouldRender : bool,
 
 	// GPU data
 	TransformBuffers : [FRAMEBUFFER_COUNT]buffer,
@@ -45,6 +46,7 @@ CreatePlanet :: proc(Device : device,
 
 	Planet.Data = PlanetData
 	Planet.TiltAxis = ComputeTiltAxis(-Planet.TiltAngle)
+	Planet.ShouldRender = true
 
 	TransformBufferDesc := buffer_desc {
 		Size = size_of(planet_transform),
@@ -113,17 +115,20 @@ RenderPlanets :: proc(CommandBuffer : vk.CommandBuffer, VertexBuffer, IndexBuffe
 
 	for Planet in Planets
 	{
-		PushConstant := push_constant {
-			VertexBufferID = VertexBuffer.BindlessID,
-			TransformBufferID = Planet.TransformBuffers[FrameIndex].BindlessID,
-			TextureID = Planet.Texture.BindlessID,
-			SamplerID = 1,
-			ViewProj = ViewProj,
+		if Planet.ShouldRender
+		{
+			PushConstant := push_constant {
+				VertexBufferID = VertexBuffer.BindlessID,
+				TransformBufferID = Planet.TransformBuffers[FrameIndex].BindlessID,
+				TextureID = Planet.Texture.BindlessID,
+				SamplerID = 1,
+				ViewProj = ViewProj,
+			}
+
+			vk.CmdPushConstants(CommandBuffer, Pipeline.Layout, Pipeline.PushConstantRange.stageFlags, 0, size_of(push_constant), &PushConstant)
+
+			vk.CmdDrawIndexed(CommandBuffer, u32(IndexBuffer.Size / 4), 1, 0, 0, 0)
 		}
-
-		vk.CmdPushConstants(CommandBuffer, Pipeline.Layout, Pipeline.PushConstantRange.stageFlags, 0, size_of(push_constant), &PushConstant)
-
-		vk.CmdDrawIndexed(CommandBuffer, u32(IndexBuffer.Size / 4), 1, 0, 0, 0)
 	}
 }
 

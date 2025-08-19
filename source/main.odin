@@ -18,11 +18,6 @@ SCR_WIDTH			:: 1024
 SCR_HEIGHT			:: 768
 FRAMEBUFFER_COUNT 	:: 2
 
-transform :: struct
-{
-	World, View, Proj : m4,
-}
-
 camera :: struct
 {
 	Pos, Front, Up : v3,
@@ -31,8 +26,8 @@ camera :: struct
 }
 
 gCamera := camera {
-	Pos = v3{2, 0, 2},
-	Front = v3{0, 0, -1},
+	Pos = v3{-130, 35, 110},
+	Front = v3{0.9, -0.2, -0.35},
 	Up = v3{0, 1, 0},
 	Speed = 0.85,
 	MouseSens = 0.1,
@@ -298,13 +293,15 @@ main :: proc()
 		ImGui_NewFrame()
 
 		ImGui_Begin("Hello")
-			ImGui_Text("blah")
-			ImGui_DragFloat("SomeFloat", &SomeFloat, 0.01, 0, 10)
-			ImGui_Checkbox("SomeBool", &SomeBool)
-			if ImGui_Button("Button")
-			{
-				fmt.println("Pressed")
-			}
+			ImGui_Checkbox("Mercury", &Planets[MERCURY_INDEX].ShouldRender)
+			ImGui_Checkbox("Venus", &Planets[VENUS_INDEX].ShouldRender)
+			ImGui_Checkbox("Earth", &Planets[EARTH_INDEX].ShouldRender)
+			ImGui_Checkbox("Mars", &Planets[MARS_INDEX].ShouldRender)
+			ImGui_Checkbox("Jupiter", &Planets[JUPITER_INDEX].ShouldRender)
+			ImGui_Checkbox("Saturn", &Planets[SATURN_INDEX].ShouldRender)
+			ImGui_Checkbox("Uranus", &Planets[URANUS_INDEX].ShouldRender)
+			ImGui_Checkbox("Neptune", &Planets[NEPTUNE_INDEX].ShouldRender)
+			ImGui_Checkbox("Pluto", &Planets[PLUTO_INDEX].ShouldRender)
 		ImGui_End()
 
 		// Command buffer recording goes here
@@ -398,13 +395,16 @@ main :: proc()
 			vk.CmdDraw(CommandBuffer, cast(u32)len(RockMesh.Vertices), ASTEROID_BELT_COUNT, 0, 0)
 
 			// Saturn rings
-			RockPushConstant.BaseTranslation = GetPlanetPos(Planets[:], SATURN_INDEX)
-			RockPushConstant.InstanceTransformBufferID = SaturnRingMatrixBuffer.BindlessID
-			RockPushConstant.PlanetTransformBufferID = Planets[SATURN_INDEX].TransformBuffers[FrameIndex].BindlessID
-			RockPushConstant.RockColor = v3{0.49, 0.46, 0.36}
-			vk.CmdBindPipeline(CommandBuffer, .GRAPHICS, RockPipeline.Handle)
-			vk.CmdPushConstants(CommandBuffer, RockPipeline.Layout, RockPipeline.PushConstantRange.stageFlags, 0, size_of(rock_push_constant), &RockPushConstant)
-			vk.CmdDraw(CommandBuffer, cast(u32)len(RockMesh.Vertices), SATURN_ROCK_COUNT, 0, 0)
+			if Planets[SATURN_INDEX].ShouldRender
+			{
+				RockPushConstant.BaseTranslation = GetPlanetPos(Planets[:], SATURN_INDEX)
+				RockPushConstant.InstanceTransformBufferID = SaturnRingMatrixBuffer.BindlessID
+				RockPushConstant.PlanetTransformBufferID = Planets[SATURN_INDEX].TransformBuffers[FrameIndex].BindlessID
+				RockPushConstant.RockColor = v3{0.49, 0.46, 0.36}
+				vk.CmdBindPipeline(CommandBuffer, .GRAPHICS, RockPipeline.Handle)
+				vk.CmdPushConstants(CommandBuffer, RockPipeline.Layout, RockPipeline.PushConstantRange.stageFlags, 0, size_of(rock_push_constant), &RockPushConstant)
+				vk.CmdDraw(CommandBuffer, cast(u32)len(RockMesh.Vertices), SATURN_ROCK_COUNT, 0, 0)
+			}
 
 			// Skybox
 			View[0, 3] = 0
