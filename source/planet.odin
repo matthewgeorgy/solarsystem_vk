@@ -89,8 +89,10 @@ ComputeTiltAxis :: proc(Angle : f32) -> v3
 	return Axis
 }
 
-UpdatePlanets :: proc(Planets : []planet, FrameIndex : u32, Time : f32)
+UpdatePlanets :: proc(Planets : []planet, FrameIndex : u32, SimulationControls : simulation_controls)
 {
+	Time := SimulationControls.CurrentTime
+
 	for &Planet in Planets
 	{
 		Transform : planet_transform

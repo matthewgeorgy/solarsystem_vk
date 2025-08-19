@@ -14,8 +14,8 @@ import win32 	"core:sys/windows"
 import libc		"core:c/libc"
 import stbi 	"vendor:stb/image"
 
-SCR_WIDTH			:: 1024
-SCR_HEIGHT			:: 768
+SCR_WIDTH			:: 1600
+SCR_HEIGHT			:: 900
 FRAMEBUFFER_COUNT 	:: 2
 
 camera :: struct
@@ -24,16 +24,6 @@ camera :: struct
 	Speed : f32,
 	MouseSens : f64,
 }
-
-gCamera := camera {
-	Pos = v3{-130, 35, 110},
-	Front = v3{0.9, -0.2, -0.35},
-	Up = v3{0, 1, 0},
-	Speed = 0.85,
-	MouseSens = 0.1,
-}
-
-gImGuiControl := false
 
 push_constant :: struct
 {
@@ -55,6 +45,26 @@ rock_push_constant :: struct
 	InstanceTransformBufferID : u32,
 	PlanetTransformBufferID : u32,
 }
+
+simulation_controls :: struct
+{
+	SimulationRunning : bool,
+	OrbitSpeedFactor : f32,
+	CurrentTime : f32,
+	DeltaTime : f32,
+}
+
+// Globals
+
+gCamera := camera {
+	Pos = v3{-130, 35, 110},
+	Front = v3{0.9, -0.2, -0.35},
+	Up = v3{0, 1, 0},
+	Speed = 0.85,
+	MouseSens = 0.1,
+}
+
+gImGuiControl := false
 
 main :: proc()
 {
@@ -273,17 +283,33 @@ main :: proc()
 	Planets[9] = CreatePlanet(Device, "assets/pluto.jpg", PLUTO_DATA)
 
 	///////////////////////////////////////////////////////////////////////////
+	// Sim controls
+
+	SimulationControls := simulation_controls {
+		SimulationRunning = false,
+		OrbitSpeedFactor = 0.1,
+		CurrentTime = 0,
+		DeltaTime = 0,
+	}
+
+	///////////////////////////////////////////////////////////////////////////
 	// Main loop
 
-	Time : f32
-	SomeFloat : f32
-	SomeBool : bool
 	View, Proj : m4
+	CurrentFrame, LastFrame : f32
 
 	for !glfw.WindowShouldClose(Window)
 	{
 		glfw.PollEvents()
 		ProcessInput(Window)
+
+		CurrentFrame = f32(glfw.GetTime())
+		if SimulationControls.SimulationRunning
+		{
+			SimulationControls.CurrentTime += SimulationControls.OrbitSpeedFactor
+			SimulationControls.DeltaTime = CurrentFrame - LastFrame
+		}
+		LastFrame = CurrentFrame
 
 		View = Mat4LookAtRH(gCamera.Pos, gCamera.Pos + gCamera.Front, gCamera.Up)
 		Proj = Mat4PerspectiveRH(45.0, f32(SCR_WIDTH) / f32(SCR_HEIGHT), 0.1, 1000.0)
@@ -292,7 +318,7 @@ main :: proc()
 
 		ImGui_NewFrame()
 
-		ImGui_Begin("Hello")
+		ImGui_Begin("Planet Renders")
 			ImGui_Checkbox("Mercury", &Planets[MERCURY_INDEX].ShouldRender)
 			ImGui_Checkbox("Venus", &Planets[VENUS_INDEX].ShouldRender)
 			ImGui_Checkbox("Earth", &Planets[EARTH_INDEX].ShouldRender)
@@ -302,6 +328,14 @@ main :: proc()
 			ImGui_Checkbox("Uranus", &Planets[URANUS_INDEX].ShouldRender)
 			ImGui_Checkbox("Neptune", &Planets[NEPTUNE_INDEX].ShouldRender)
 			ImGui_Checkbox("Pluto", &Planets[PLUTO_INDEX].ShouldRender)
+		ImGui_End()
+
+		ImGui_Begin("Time / Speed")
+			ImGui_DragFloat("Orbital speed", &SimulationControls.OrbitSpeedFactor, 0.001, 0, 1)
+			if ImGui_Button("Play/Pause")
+			{
+				SimulationControls.SimulationRunning = !SimulationControls.SimulationRunning
+			}
 		ImGui_End()
 
 		// Command buffer recording goes here
@@ -377,7 +411,7 @@ main :: proc()
 
 			// Planets
 			vk.CmdBindPipeline(CommandBuffer, .GRAPHICS, PlanetPipeline.Handle)
-			UpdatePlanets(Planets[:], FrameIndex, Time)
+			UpdatePlanets(Planets[:], FrameIndex, SimulationControls)
 			RenderPlanets(CommandBuffer, SphereVertexBuffer, SphereIndexBuffer, FrameIndex, Planets[:], PlanetPipeline, Proj * View)
 
 			// Asteroid belt
@@ -430,8 +464,6 @@ main :: proc()
 		VK_CHECK(vk.EndCommandBuffer(CommandBuffer))
 
 		PresentFrame(Device, Swapchain, CommandBuffer)
-
-		Time += 0.001
 	}
 }
 
