@@ -22,7 +22,7 @@ camera :: struct
 {
 	Pos, Front, Up : v3,
 	Speed : f32,
-	MouseSens : f64,
+	MouseSens : f32,
 }
 
 push_constant :: struct
@@ -51,7 +51,6 @@ simulation_controls :: struct
 	SimulationRunning : bool,
 	OrbitSpeedFactor : f32,
 	CurrentTime : f32,
-	DeltaTime : f32,
 }
 
 // Globals
@@ -60,7 +59,7 @@ gCamera := camera {
 	Pos = v3{-130, 35, 110},
 	Front = v3{0.9, -0.2, -0.35},
 	Up = v3{0, 1, 0},
-	Speed = 0.85,
+	Speed = 20,
 	MouseSens = 0.1,
 }
 
@@ -289,7 +288,6 @@ main :: proc()
 		SimulationRunning = false,
 		OrbitSpeedFactor = 0.1,
 		CurrentTime = 0,
-		DeltaTime = 0,
 	}
 
 	///////////////////////////////////////////////////////////////////////////
@@ -312,19 +310,21 @@ main :: proc()
 
 	View, Proj : m4
 	CurrentFrame, LastFrame : f32
+	DeltaTime : f32
 
 	for !glfw.WindowShouldClose(Window)
 	{
-		glfw.PollEvents()
-		ProcessInput(Window)
-
 		CurrentFrame = f32(glfw.GetTime())
+		DeltaTime = CurrentFrame - LastFrame
+		LastFrame = CurrentFrame
+
+		glfw.PollEvents()
+		ProcessInput(Window, DeltaTime)
+
 		if SimulationControls.SimulationRunning
 		{
 			SimulationControls.CurrentTime += SimulationControls.OrbitSpeedFactor
-			SimulationControls.DeltaTime = CurrentFrame - LastFrame
 		}
-		LastFrame = CurrentFrame
 
 		View = Mat4LookAtRH(gCamera.Pos, gCamera.Pos + gCamera.Front, gCamera.Up)
 		Proj = Mat4PerspectiveRH(45.0, f32(SCR_WIDTH) / f32(SCR_HEIGHT), 0.1, 1000.0)
@@ -351,6 +351,11 @@ main :: proc()
 			{
 				SimulationControls.SimulationRunning = !SimulationControls.SimulationRunning
 			}
+		ImGui_End()
+
+		ImGui_Begin("Camera")
+			ImGui_DragFloat("Camera speed", &gCamera.Speed, 1, 10, 100)
+			ImGui_DragFloat("Mouse sensitivity", &gCamera.MouseSens, 0.001, 0, 1)
 		ImGui_End()
 
 		// Command buffer recording goes here
@@ -506,7 +511,7 @@ WindowResizeCallback :: proc "c" (Window : glfw.WindowHandle, Width, Height : i3
 {
 }
 
-ProcessInput :: proc(Window : glfw.WindowHandle)
+ProcessInput :: proc(Window : glfw.WindowHandle, DeltaTime : f32)
 {
 	if glfw.GetKey(Window, glfw.KEY_ESCAPE) != 0
 	{
@@ -526,21 +531,21 @@ ProcessInput :: proc(Window : glfw.WindowHandle)
 
 	if glfw.GetKey(Window, glfw.KEY_W) != 0
 	{
-		gCamera.Pos += gCamera.Speed * gCamera.Front
+		gCamera.Pos += DeltaTime * gCamera.Speed * gCamera.Front
 	}
 	if glfw.GetKey(Window, glfw.KEY_S) != 0
 	{
-		gCamera.Pos -= gCamera.Speed * gCamera.Front
+		gCamera.Pos -= DeltaTime * gCamera.Speed * gCamera.Front
 	}
 	if glfw.GetKey(Window, glfw.KEY_A) != 0
 	{
 		Dir := Normalize(Cross(gCamera.Front, gCamera.Up))
-		gCamera.Pos -= gCamera.Speed * Dir
+		gCamera.Pos -= DeltaTime * gCamera.Speed * Dir
 	}
 	if glfw.GetKey(Window, glfw.KEY_D) != 0
 	{
 		Dir := Normalize(Cross(gCamera.Front, gCamera.Up))
-		gCamera.Pos += gCamera.Speed * Dir
+		gCamera.Pos += DeltaTime * gCamera.Speed * Dir
 	}
 }
 
@@ -566,8 +571,8 @@ MouseCallback :: proc "c" (Window : glfw.WindowHandle, XPos, YPos : f64)
 		LastX = XPos
 		LastY = YPos
 
-		XOffset *= gCamera.MouseSens
-		YOffset *= gCamera.MouseSens
+		XOffset *= f64(gCamera.MouseSens)
+		YOffset *= f64(gCamera.MouseSens)
 
 		Yaw += XOffset
 		Pitch += YOffset
