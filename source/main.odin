@@ -1,10 +1,3 @@
-/*
-	TODO(matthew):
-	- ImGui simulation controls
-	- Shaders:
-		- Sun (skip lighting computation)
-*/
-
 package main
 
 import fmt 		"core:fmt"
