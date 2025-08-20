@@ -274,18 +274,7 @@ main :: proc()
 	///////////////////////////////////////////////////////////////////////////
 	// Planets
 
-	Planets : [10]planet
-
-	Planets[0] = CreatePlanet(Device, "assets/sun.jpg", SUN_DATA)
-	Planets[1] = CreatePlanet(Device, "assets/mercury.jpg", MERCURY_DATA)
-	Planets[2] = CreatePlanet(Device, "assets/venus.jpg", VENUS_DATA)
-	Planets[3] = CreatePlanet(Device, "assets/earth.jpg", EARTH_DATA)
-	Planets[4] = CreatePlanet(Device, "assets/mars.jpg", MARS_DATA)
-	Planets[5] = CreatePlanet(Device, "assets/jupiter.jpg", JUPITER_DATA)
-	Planets[6] = CreatePlanet(Device, "assets/saturn.jpg", SATURN_DATA)
-	Planets[7] = CreatePlanet(Device, "assets/uranus.jpg", URANUS_DATA)
-	Planets[8] = CreatePlanet(Device, "assets/neptune.jpg", NEPTUNE_DATA)
-	Planets[9] = CreatePlanet(Device, "assets/pluto.jpg", PLUTO_DATA)
+	Planets := CreatePlanets(Device)
 
 	///////////////////////////////////////////////////////////////////////////
 	// Sim controls
@@ -340,15 +329,15 @@ main :: proc()
 		ImGui_NewFrame()
 
 		ImGui_Begin("Planet Renders")
-			ImGui_Checkbox("Mercury", &Planets[MERCURY_INDEX].ShouldRender)
-			ImGui_Checkbox("Venus", &Planets[VENUS_INDEX].ShouldRender)
-			ImGui_Checkbox("Earth", &Planets[EARTH_INDEX].ShouldRender)
-			ImGui_Checkbox("Mars", &Planets[MARS_INDEX].ShouldRender)
-			ImGui_Checkbox("Jupiter", &Planets[JUPITER_INDEX].ShouldRender)
-			ImGui_Checkbox("Saturn", &Planets[SATURN_INDEX].ShouldRender)
-			ImGui_Checkbox("Uranus", &Planets[URANUS_INDEX].ShouldRender)
-			ImGui_Checkbox("Neptune", &Planets[NEPTUNE_INDEX].ShouldRender)
-			ImGui_Checkbox("Pluto", &Planets[PLUTO_INDEX].ShouldRender)
+			ImGui_Checkbox("Mercury", &Planets[planet_index.MERCURY].ShouldRender)
+			ImGui_Checkbox("Venus", &Planets[planet_index.VENUS].ShouldRender)
+			ImGui_Checkbox("Earth", &Planets[planet_index.EARTH].ShouldRender)
+			ImGui_Checkbox("Mars", &Planets[planet_index.MARS].ShouldRender)
+			ImGui_Checkbox("Jupiter", &Planets[planet_index.JUPITER].ShouldRender)
+			ImGui_Checkbox("Saturn", &Planets[planet_index.SATURN].ShouldRender)
+			ImGui_Checkbox("Uranus", &Planets[planet_index.URANUS].ShouldRender)
+			ImGui_Checkbox("Neptune", &Planets[planet_index.NEPTUNE].ShouldRender)
+			ImGui_Checkbox("Pluto", &Planets[planet_index.PLUTO].ShouldRender)
 		ImGui_End()
 
 		ImGui_Begin("Time / Speed")
@@ -444,7 +433,7 @@ main :: proc()
 			RockPushConstant := rock_push_constant {
 				VertexBufferID = RockVertexBuffer.BindlessID,
 				InstanceTransformBufferID = AsteroidBeltMatrixBuffer.BindlessID,
-				PlanetTransformBufferID = Planets[SUN_INDEX].TransformBuffers[FrameIndex].BindlessID,
+				PlanetTransformBufferID = Planets[planet_index.SUN].TransformBuffers[FrameIndex].BindlessID,
 				ViewProj = Proj * View,
 				BaseTranslation = v4{},
 				RockColor = v4{0.55, 0.55, 0.55, 0},
@@ -455,11 +444,11 @@ main :: proc()
 			vk.CmdDraw(CommandBuffer, cast(u32)len(RockMesh.Vertices), ASTEROID_BELT_COUNT, 0, 0)
 
 			// Saturn rings
-			if Planets[SATURN_INDEX].ShouldRender
+			if Planets[planet_index.SATURN].ShouldRender
 			{
-				RockPushConstant.BaseTranslation.xyz = GetPlanetPos(Planets[:], SATURN_INDEX)
+				RockPushConstant.BaseTranslation.xyz = GetPlanetPos(Planets[:], planet_index.SATURN)
 				RockPushConstant.InstanceTransformBufferID = SaturnRingMatrixBuffer.BindlessID
-				RockPushConstant.PlanetTransformBufferID = Planets[SATURN_INDEX].TransformBuffers[FrameIndex].BindlessID
+				RockPushConstant.PlanetTransformBufferID = Planets[planet_index.SATURN].TransformBuffers[FrameIndex].BindlessID
 				RockPushConstant.RockColor.xyz = v3{0.49, 0.46, 0.36}
 				vk.CmdBindPipeline(CommandBuffer, .GRAPHICS, RockPipeline.Handle)
 				vk.CmdPushConstants(CommandBuffer, RockPipeline.Layout, RockPipeline.PushConstantRange.stageFlags, 0, size_of(rock_push_constant), &RockPushConstant)

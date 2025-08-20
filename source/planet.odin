@@ -13,6 +13,22 @@ planet_data :: struct
 	TiltAngle : f32,
 }
 
+planet_index :: enum
+{
+	SUN,
+	MERCURY,
+	VENUS,
+	EARTH,
+	MARS,
+	JUPITER,
+	SATURN,
+	URANUS,
+	NEPTUNE,
+	PLUTO,
+
+	COUNT,
+}
+
 planet :: struct
 {
 	// Fixed constants
@@ -134,9 +150,27 @@ RenderPlanets :: proc(CommandBuffer : vk.CommandBuffer, VertexBuffer, IndexBuffe
 	}
 }
 
-GetPlanetPos :: proc(Planets : []planet, Index : uint) -> v3
+GetPlanetPos :: proc(Planets : []planet, Index : planet_index) -> v3
 {
 	return Planets[Index].OrbitalPos
+}
+
+CreatePlanets :: proc(Device : device) -> []planet
+{
+	Planets := make([]planet, planet_index.COUNT)
+
+	Planets[planet_index.SUN] = CreatePlanet(Device, "assets/sun.jpg", SUN_DATA)
+	Planets[planet_index.MERCURY] = CreatePlanet(Device, "assets/mercury.jpg", MERCURY_DATA)
+	Planets[planet_index.VENUS] = CreatePlanet(Device, "assets/venus.jpg", VENUS_DATA)
+	Planets[planet_index.EARTH] = CreatePlanet(Device, "assets/earth.jpg", EARTH_DATA)
+	Planets[planet_index.MARS] = CreatePlanet(Device, "assets/mars.jpg", MARS_DATA)
+	Planets[planet_index.JUPITER] = CreatePlanet(Device, "assets/jupiter.jpg", JUPITER_DATA)
+	Planets[planet_index.SATURN] = CreatePlanet(Device, "assets/saturn.jpg", SATURN_DATA)
+	Planets[planet_index.URANUS] = CreatePlanet(Device, "assets/uranus.jpg", URANUS_DATA)
+	Planets[planet_index.NEPTUNE] = CreatePlanet(Device, "assets/neptune.jpg", NEPTUNE_DATA)
+	Planets[planet_index.PLUTO] = CreatePlanet(Device, "assets/pluto.jpg", PLUTO_DATA)
+
+	return Planets
 }
 
 SUN_DATA :: planet_data{0, 0, 20, 0, 0}
@@ -149,15 +183,4 @@ SATURN_DATA :: planet_data{165, 0.0082, 9.0, 2.2479, -26.7}
 URANUS_DATA :: planet_data{195, 0.0029, 4, 1.3936, -97.8}
 NEPTUNE_DATA :: planet_data{209.0, 0.0015, 3.88, 0.6666, -28.3}
 PLUTO_DATA :: planet_data{218, 0.00097, 0.19, 0.1569, -122.5}
-
-SUN_INDEX 		:: 0
-MERCURY_INDEX	:: 1
-VENUS_INDEX 	:: 2
-EARTH_INDEX 	:: 3
-MARS_INDEX 		:: 4
-JUPITER_INDEX 	:: 5
-SATURN_INDEX 	:: 6
-URANUS_INDEX 	:: 7
-NEPTUNE_INDEX 	:: 8
-PLUTO_INDEX 	:: 9
 
