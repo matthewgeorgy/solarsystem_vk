@@ -119,7 +119,7 @@ RenderPlanets :: proc(CommandBuffer : vk.CommandBuffer, VertexBuffer, IndexBuffe
 	{
 		if Planet.ShouldRender
 		{
-			PushConstant := push_constant {
+			PushConstant := planet_push_constant {
 				VertexBufferID = VertexBuffer.BindlessID,
 				TransformBufferID = Planet.TransformBuffers[FrameIndex].BindlessID,
 				TextureID = Planet.Texture.BindlessID,
@@ -127,7 +127,7 @@ RenderPlanets :: proc(CommandBuffer : vk.CommandBuffer, VertexBuffer, IndexBuffe
 				ViewProj = ViewProj,
 			}
 
-			vk.CmdPushConstants(CommandBuffer, Pipeline.Layout, Pipeline.PushConstantRange.stageFlags, 0, size_of(push_constant), &PushConstant)
+			vk.CmdPushConstants(CommandBuffer, Pipeline.Layout, Pipeline.PushConstantRange.stageFlags, 0, size_of(planet_push_constant), &PushConstant)
 
 			vk.CmdDrawIndexed(CommandBuffer, u32(IndexBuffer.Size / 4), 1, 0, 0, 0)
 		}

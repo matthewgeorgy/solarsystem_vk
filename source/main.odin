@@ -25,7 +25,7 @@ camera :: struct
 	MouseSens : f32,
 }
 
-push_constant :: struct
+planet_push_constant :: struct
 {
 	ViewProj : m4,
 	VertexBufferID : u32,
@@ -34,13 +34,19 @@ push_constant :: struct
 	SamplerID : u32,
 }
 
+skybox_push_constant :: struct
+{
+	ViewProj : m4,
+	VertexBufferID : u32,
+	TextureID : u32,
+	SamplerID : u32,
+}
+
 rock_push_constant :: struct
 {
 	ViewProj : m4,
-	BaseTranslation : v3,
-	_Pad0 : f32,
-	RockColor : v3,
-	_Pad1 : f32,
+	BaseTranslation : v4,
+	RockColor : v4,
 	VertexBufferID : u32,
 	InstanceTransformBufferID : u32,
 	PlanetTransformBufferID : u32,
@@ -440,8 +446,8 @@ main :: proc()
 				InstanceTransformBufferID = AsteroidBeltMatrixBuffer.BindlessID,
 				PlanetTransformBufferID = Planets[SUN_INDEX].TransformBuffers[FrameIndex].BindlessID,
 				ViewProj = Proj * View,
-				BaseTranslation = v3{},
-				RockColor = v3{0.55, 0.55, 0.55},
+				BaseTranslation = v4{},
+				RockColor = v4{0.55, 0.55, 0.55, 0},
 			}
 
 			vk.CmdBindPipeline(CommandBuffer, .GRAPHICS, RockPipeline.Handle)
@@ -451,10 +457,10 @@ main :: proc()
 			// Saturn rings
 			if Planets[SATURN_INDEX].ShouldRender
 			{
-				RockPushConstant.BaseTranslation = GetPlanetPos(Planets[:], SATURN_INDEX)
+				RockPushConstant.BaseTranslation.xyz = GetPlanetPos(Planets[:], SATURN_INDEX)
 				RockPushConstant.InstanceTransformBufferID = SaturnRingMatrixBuffer.BindlessID
 				RockPushConstant.PlanetTransformBufferID = Planets[SATURN_INDEX].TransformBuffers[FrameIndex].BindlessID
-				RockPushConstant.RockColor = v3{0.49, 0.46, 0.36}
+				RockPushConstant.RockColor.xyz = v3{0.49, 0.46, 0.36}
 				vk.CmdBindPipeline(CommandBuffer, .GRAPHICS, RockPipeline.Handle)
 				vk.CmdPushConstants(CommandBuffer, RockPipeline.Layout, RockPipeline.PushConstantRange.stageFlags, 0, size_of(rock_push_constant), &RockPushConstant)
 				vk.CmdDraw(CommandBuffer, cast(u32)len(RockMesh.Vertices), SATURN_ROCK_COUNT, 0, 0)
@@ -465,7 +471,7 @@ main :: proc()
 			View[1, 3] = 0
 			View[2, 3] = 0
 
-			SkyboxPushConstant := push_constant {
+			SkyboxPushConstant := skybox_push_constant {
 				VertexBufferID = SkyboxVertexBuffer.BindlessID,
 				TextureID = SkyboxTexture.BindlessID,
 				SamplerID = LinearSampler.BindlessID,
@@ -473,7 +479,7 @@ main :: proc()
 			}
 
 			vk.CmdBindPipeline(CommandBuffer, .GRAPHICS, SkyboxPipeline.Handle)
-			vk.CmdPushConstants(CommandBuffer, SkyboxPipeline.Layout, SkyboxPipeline.PushConstantRange.stageFlags, 0, size_of(push_constant), &SkyboxPushConstant)
+			vk.CmdPushConstants(CommandBuffer, SkyboxPipeline.Layout, SkyboxPipeline.PushConstantRange.stageFlags, 0, size_of(skybox_push_constant), &SkyboxPushConstant)
 			vk.CmdBindIndexBuffer(CommandBuffer, SkyboxIndexBuffer.Handle, 0, .UINT32)
 			vk.CmdDrawIndexed(CommandBuffer, 36, 1, 0, 0, 0)
 
