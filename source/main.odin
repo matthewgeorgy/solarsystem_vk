@@ -32,6 +32,7 @@ planet_push_constant :: struct
 	TransformBufferID : u32,
 	TextureID : u32,
 	SamplerID : u32,
+	IsSun : b32,
 }
 
 skybox_push_constant :: struct

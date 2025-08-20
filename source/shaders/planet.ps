@@ -13,6 +13,7 @@ struct push_constants
 	uint TransformBufferID;
 	uint TextureID;
 	uint SamplerID;
+	bool IsSun;
 };
 
 
@@ -43,7 +44,16 @@ main(ps_input Input) : SV_Target
 	float3 Diffuse = DiffuseStrength * LightColor;
 
 	// Result
-	float3 Result = (Ambient + Diffuse) * ObjectColor;
+	float3 Result;
+	
+	if (PushConstants.IsSun)
+	{
+		Result = ObjectColor;
+	}
+	else
+	{
+		Result = (Ambient + Diffuse) * ObjectColor;
+	}
 
 	return float4(Result, 1);
 }

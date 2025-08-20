@@ -26,6 +26,7 @@ struct push_constants
 	uint TransformBufferID;
 	uint TextureID;
 	uint SamplerID;
+	bool IsSun;
 };
 
 float4x4 Inverse(float4x4 Mat);

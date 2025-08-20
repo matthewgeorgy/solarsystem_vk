@@ -131,7 +131,7 @@ RenderPlanets :: proc(CommandBuffer : vk.CommandBuffer, VertexBuffer, IndexBuffe
 {
 	vk.CmdBindIndexBuffer(CommandBuffer, IndexBuffer.Handle, 0, .UINT32)
 
-	for Planet in Planets
+	for Planet, Idx in Planets
 	{
 		if Planet.ShouldRender
 		{
@@ -141,6 +141,7 @@ RenderPlanets :: proc(CommandBuffer : vk.CommandBuffer, VertexBuffer, IndexBuffe
 				TextureID = Planet.Texture.BindlessID,
 				SamplerID = 1,
 				ViewProj = ViewProj,
+				IsSun = Idx == int(planet_index.SUN),
 			}
 
 			vk.CmdPushConstants(CommandBuffer, Pipeline.Layout, Pipeline.PushConstantRange.stageFlags, 0, size_of(planet_push_constant), &PushConstant)
