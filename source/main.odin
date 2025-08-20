@@ -198,8 +198,8 @@ main :: proc()
 	Radius : f32 = 77.5
 	Offset : f32 = 2.5
 
-	AsteroidBeltMatrices := GenerateRingMatrices(77.5, 2.5, 20, 100.0, ASTEROID_BELT_COUNT)
-	SaturnRingMatrices := GenerateRingMatrices(13.5, 2.75, 10, 250.0, SATURN_ROCK_COUNT)
+	AsteroidBeltMatrices := GenerateRingMatrices(77.5, 2.5, 0.4, 20, 100.0, ASTEROID_BELT_COUNT)
+	SaturnRingMatrices := GenerateRingMatrices(13.5, 2.75, 0.05, 10, 250.0, SATURN_ROCK_COUNT)
 
 	{
 		Desc := buffer_desc {
@@ -664,7 +664,7 @@ GenerateSphereData :: proc() -> ([dynamic]f32, [dynamic]u32)
 	return Vertices, Indices
 }
 
-GenerateRingMatrices :: proc(Radius, Offset: f32, ScaleMod : i32, ScaleDivisor : f32, Count : int) -> []m4
+GenerateRingMatrices :: proc(Radius, Offset, YDisp : f32, ScaleMod : i32, ScaleDivisor : f32, Count : int) -> []m4
 {
 	Matrices := make([]m4, Count)
 
@@ -676,7 +676,7 @@ GenerateRingMatrices :: proc(Radius, Offset: f32, ScaleMod : i32, ScaleDivisor :
 		MatX := Sin(Angle) * Radius + Disp
 
 		Disp = f32(libc.rand() % i32(2 * Offset * 100)) / 100.0 - Offset
-		MatY := Disp * 0.4
+		MatY := Disp * YDisp
 
 		Disp = f32(libc.rand() % i32(2 * Offset * 100)) / 100.0 - Offset
 		MatZ := Cos(Angle) * Radius + Disp
