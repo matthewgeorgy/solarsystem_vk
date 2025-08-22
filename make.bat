@@ -6,20 +6,13 @@ if not exist build\ (
 
 pushd build\
 
-if not exist imgui\ (
-	mkdir imgui
-)
+set IMGUI_BINDING_COMPILE_FLAGS=/I ../source/imgui /I %VULKAN_SDK%\Include /nologo /c /FC /W4 /MP /Zi /D IMGUI_IMPL_VULKAN_NO_PROTOTYPES
+set IMGUI_BINDING_SOURCE=../source/imgui/*.cpp
 
-pushd imgui\
+cl %IMGUI_BINDING_COMPILE_FLAGS% %IMGUI_BINDING_SOURCE%
 
-set IMGUI_BINDING_COMPILE_FLAGS=/I ../../source/imgui /I %VULKAN_SDK%\Include /nologo /c /FC /W4 /MP /Zi /D IMGUI_IMPL_VULKAN_NO_PROTOTYPES
-set IMGUI_BINDING_SOURCE=../../source/imgui/*.cpp
+lib *.obj /OUT:imgui_bindings.lib /LIBPATH:%VULKAN_SDK%\Lib
 
-REM cl %IMGUI_BINDING_COMPILE_FLAGS% %IMGUI_BINDING_SOURCE%
-
-REM lib *.obj /OUT:../../source/imgui_bindings.lib /LIBPATH:%VULKAN_SDK%\Lib
-
-popd
 popd
 
 odin build source\ -out:build\main.exe -debug

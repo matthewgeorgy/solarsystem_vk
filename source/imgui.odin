@@ -17,7 +17,7 @@ imgui_init_data :: struct
 	DepthFormat : vk.Format,
 }
 
-foreign import imgui "imgui_bindings.lib"
+foreign import imgui "../build/imgui_bindings.lib"
 foreign imgui {
 	@(link_name="Init")
 	ImGui_Init 		:: proc "c" (InitData : ^imgui_init_data) ---
